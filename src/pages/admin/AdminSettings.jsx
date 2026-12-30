@@ -20,24 +20,22 @@ export function AdminSettings() {
   const [newPw, setNewPw] = useState('');
   const [cfmPw, setCfmPw] = useState('');
 
-  const handleSaveSettings = (e) => {
+  const handleSaveSettings = async (e) => {
     e.preventDefault();
-    updateSettings(
-      {
-        appName: appName.trim() || 'S4S DCM Operations & Stock Management',
-        organization: organization.trim() || 'Demo DCM Network',
-        allowNegativeStock,
-        autoSaveDelayMs: Math.max(250, Math.min(5000, Number(autoSaveDelayMs) || 600)),
-      },
-      currentUser
-    );
-    toast.success('Application settings saved.');
+    const res = await updateSettings({
+      appName: appName.trim() || 'S4S DCM Operations & Stock Management',
+      organization: organization.trim() || 'Demo DCM Network',
+      allowNegativeStock,
+      autoSaveDelayMs: Math.max(250, Math.min(5000, Number(autoSaveDelayMs) || 600)),
+    });
+    if (res.ok) toast.success('Application settings saved.');
+    else toast.error(res.error || 'Failed to save settings.');
   };
 
-  const handleChangePassword = (e) => {
+  const handleChangePassword = async (e) => {
     e.preventDefault();
-    if (curPw !== currentUser.password) {
-      toast.error('Current password is incorrect.');
+    if (!curPw) {
+      toast.error('Enter your current password.');
       return;
     }
     if (newPw.length < 6) {
@@ -48,7 +46,14 @@ export function AdminSettings() {
       toast.error('Password confirmation does not match.');
       return;
     }
-    updateUserProfile(currentUser.id, { password: newPw }, currentUser);
+    const res = await updateUserProfile(currentUser.id, {
+      currentPassword: curPw,
+      newPassword: newPw,
+    });
+    if (!res.ok) {
+      toast.error(res.error || 'Failed to update password.');
+      return;
+    }
     setCurPw('');
     setNewPw('');
     setCfmPw('');
@@ -128,9 +133,9 @@ export function AdminSettings() {
           </form>
 
           <div className="erp-card p-5 text-xs text-slate-600 space-y-1.5 bg-slate-50/70">
-            <p className="font-bold text-slate-900">Version 1 Architecture Note</p>
+            <p className="font-bold text-slate-900">Architecture Note</p>
             <p>
-              All persistence runs through an isolated service layer (`src/services/localStorageService.js`) backed by 12 browser Local Storage keys (`sgms_*`). Data is browser- and device-specific in Version 1. Replacing the service layer with REST/GraphQL endpoints migrates seamlessly to a shared database without rewriting UI components.
+              All data is persisted in <strong>MongoDB Atlas</strong> through the unified Vercel Serverless API (<code>api/index.js</code>) using Mongoose models, bcrypt-hashed passwords, and HttpOnly JWT session cookies — no browser Local Storage is used for data storage.
             </p>
           </div>
         </div>

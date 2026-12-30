@@ -78,8 +78,8 @@ export function Sidebar({ mobileOpen, onCloseMobile }) {
   const navigate = useNavigate();
   const groups = isAdmin ? ADMIN_NAV : FE_NAV;
 
-  const handleLogout = () => {
-    logout();
+  const handleLogout = async () => {
+    await logout();
     navigate('/login');
   };
 

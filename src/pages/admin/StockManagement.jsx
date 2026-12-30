@@ -97,32 +97,34 @@ export function StockManagement() {
     [auditLogs]
   );
 
-  const handleSaveInitialBalance = (e) => {
+  const handleSaveInitialBalance = async (e) => {
     e.preventDefault();
     if (!initReason.trim()) {
       toast.error('Please enter a reason for the audit log.');
       return;
     }
-    updateDcmInitialBalance(
+    const res = await updateDcmInitialBalance(
       initModal.dcmId,
       initModal.materialType,
       initModal.commodityId,
       initVal,
-      initReason,
-      currentUser
+      initReason
     );
+    if (!res.ok) {
+      toast.error(res.error || 'Failed to update initial balance.');
+      return;
+    }
     toast.success(`Updated initial balance and recalculated all subsequent stock days.`);
     setInitModal(null);
   };
 
-  const handleSaveHistoricalCorrection = (e) => {
+  const handleSaveHistoricalCorrection = async (e) => {
     e.preventDefault();
-    const res = applyHistoricalCorrection({
+    const res = await applyHistoricalCorrection({
       submissionId: corrModal.submissionId,
       entryId: corrModal.id,
       updates: corrForm,
       reason: corrForm.reason,
-      actor: currentUser,
     });
     if (!res.ok) {
       toast.error(res.error);

@@ -42,7 +42,7 @@ export function CommodityManagement() {
     setModalState({ category, editing: item });
   };
 
-  const handleSave = (e) => {
+  const handleSave = async (e) => {
     e.preventDefault();
     const { category, editing } = modalState;
     const pool = category === 'SFG' ? sfgCommodities : rmCommodities;
@@ -52,10 +52,12 @@ export function CommodityManagement() {
       return;
     }
     if (editing) {
-      updateCommodity(category, editing.id, form, currentUser);
+      const out = await updateCommodity(category, editing.id, form);
+      if (!out.ok) { toast.error(out.error); return; }
       toast.success(`Updated ${category} commodity "${form.name}".`);
     } else {
-      addCommodity(category, form, currentUser);
+      const out = await addCommodity(category, form);
+      if (!out.ok) { toast.error(out.error); return; }
       toast.success(`Added ${category} commodity "${form.name}".`);
     }
     setModalState(null);
@@ -142,7 +144,7 @@ export function CommodityManagement() {
         {renderPanel(
           'RM',
           'Raw Materials (RM)',
-          'Stored in sgms_rm_commodities · Used exclusively in RM entry dropdowns',
+          'Stored in MongoDB collection rm_commodities · Used exclusively in RM entry dropdowns',
           rmCommodities,
           'bg-blue-50/40',
           'bg-blue-100 text-blue-700'
@@ -150,7 +152,7 @@ export function CommodityManagement() {
         {renderPanel(
           'SFG',
           'Semi-Finished Goods (SFG)',
-          'Stored in sgms_sfg_commodities · Used exclusively in SFG dispatch/entry dropdowns',
+          'Stored in MongoDB collection sfg_commodities · Used exclusively in SFG dispatch/entry dropdowns',
           sfgCommodities,
           'bg-violet-50/40',
           'bg-violet-100 text-violet-700'
@@ -206,8 +208,8 @@ export function CommodityManagement() {
       <ConfirmDialog
         open={Boolean(deleteTarget)}
         onClose={() => setDeleteTarget(null)}
-        onConfirm={() => {
-          const res = deleteCommodity(deleteTarget.category, deleteTarget.item.id, currentUser);
+        onConfirm={async () => {
+          const res = await deleteCommodity(deleteTarget.category, deleteTarget.item.id);
           if (!res.ok) toast.error(res.error);
           else toast.success(`Deleted ${deleteTarget.category} commodity "${deleteTarget.item.name}".`);
           setDeleteTarget(null);

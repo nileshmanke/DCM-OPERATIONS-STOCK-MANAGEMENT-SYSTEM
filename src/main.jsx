@@ -10,8 +10,8 @@ import './index.css';
 ReactDOM.createRoot(document.getElementById('root')).render(
   <React.StrictMode>
     <BrowserRouter>
-      <AppDataProvider>
-        <AuthProvider>
+      <AuthProvider>
+        <AppDataProvider>
           <App />
           <Toaster
             position="top-right"
@@ -21,8 +21,8 @@ ReactDOM.createRoot(document.getElementById('root')).render(
               style: { fontFamily: 'Inter, system-ui, sans-serif' },
             }}
           />
-        </AuthProvider>
-      </AppDataProvider>
+        </AppDataProvider>
+      </AuthProvider>
     </BrowserRouter>
   </React.StrictMode>
 );

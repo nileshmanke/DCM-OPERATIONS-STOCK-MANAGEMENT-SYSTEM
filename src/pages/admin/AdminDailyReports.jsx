@@ -95,9 +95,9 @@ export function AdminDailyReports() {
     setStatusFilter('ALL');
   };
 
-  const handleConfirmUnlock = (reason) => {
+  const handleConfirmUnlock = async (reason) => {
     if (!unlockTarget) return;
-    const res = unlockSubmission(unlockTarget.id, reason, currentUser);
+    const res = await unlockSubmission(unlockTarget.id, reason);
     if (!res.ok) toast.error(res.error);
     else toast.success(`Unlocked ${unlockTarget.feName}'s report for ${formatDate(unlockTarget.date)}.`);
     setUnlockTarget(null);

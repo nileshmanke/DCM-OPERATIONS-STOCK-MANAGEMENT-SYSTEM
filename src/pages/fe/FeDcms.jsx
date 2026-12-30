@@ -1,8 +1,10 @@
 import React, { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { ClipboardCheck } from 'lucide-react';
+import { ClipboardCheck, Plus } from 'lucide-react';
+import { toast } from 'sonner';
 import { PageHeader } from '../../components/common/PageHeader';
 import { StatusBadge } from '../../components/common/StatusBadge';
+import { AddDcmModal } from '../../components/forms/AddDcmModal';
 import { DataTable } from '../../components/tables/DataTable';
 import { useAppData } from '../../context/AppDataContext';
 import { useAuth } from '../../context/AuthContext';
@@ -11,13 +13,14 @@ import { addDaysISO, formatDate, formatKg, getTodayISO } from '../../utils/forma
 
 export function FeDcms() {
   const { currentUser, currentFe } = useAuth();
-  const { dcms, fcMap, streamIndex, rmCommodities } = useAppData();
+  const { dcms, fcs, fcMap, streamIndex, rmCommodities, addDcm } = useAppData();
   const feId = currentFe?.id || currentUser?.feId;
   const today = getTodayISO();
   const tomorrow = addDaysISO(today, 1);
 
   const [fcFilter, setFcFilter] = useState('ALL');
   const [primaryRmId, setPrimaryRmId] = useState(rmCommodities[0]?.id || 'RM001');
+  const [addModalOpen, setAddModalOpen] = useState(false);
 
   const assignedDcms = useMemo(() => {
     return dcms
@@ -45,6 +48,16 @@ export function FeDcms() {
     const ids = new Set(dcms.filter((d) => d.feId === feId).map((d) => d.fcId));
     return [...ids].map((id) => ({ id, name: fcMap.get(id)?.name || id }));
   }, [dcms, feId, fcMap]);
+
+  const handleAddDcm = async (payload) => {
+    const res = await addDcm(payload);
+    if (!res.ok) {
+      toast.error(res.error || 'Failed to add DCM.');
+      return res;
+    }
+    toast.success(`Added new DCM "${payload.name}" (${res.dcm?.id}).`);
+    return res;
+  };
 
   const columns = [
     { key: 'id', label: 'DCM ID', render: (r) => <span className="font-mono text-xs font-semibold text-slate-600">{r.id}</span> },
@@ -90,6 +103,12 @@ export function FeDcms() {
       <PageHeader
         title="My Assigned DCMs"
         subtitle={`${assignedDcms.length} collection centre(s) assigned to ${currentUser?.fullName}.`}
+        actions={
+          <button type="button" onClick={() => setAddModalOpen(true)} className="erp-btn-primary">
+            <Plus className="h-4 w-4" />
+            Add DCM
+          </button>
+        }
       />
 
       <DataTable
@@ -119,6 +138,17 @@ export function FeDcms() {
             </select>
           </div>
         }
+      />
+
+      <AddDcmModal
+        open={addModalOpen}
+        onClose={() => setAddModalOpen(false)}
+        onSubmit={handleAddDcm}
+        isAdmin={false}
+        currentFe={currentFe}
+        dcms={dcms}
+        fcs={fcs}
+        rmCommodities={rmCommodities}
       />
     </div>
   );

@@ -21,20 +21,21 @@ export function FeProfile() {
   const assignedCount = dcms.filter((d) => d.feId === currentFe?.id && d.status === 'Active').length;
   const fcName = currentFe?.fcId ? fcMap.get(currentFe.fcId)?.name : '—';
 
-  const handleSaveProfile = (e) => {
+  const handleSaveProfile = async (e) => {
     e.preventDefault();
     if (!fullName.trim()) {
       toast.error('Full name cannot be empty.');
       return;
     }
-    updateUserProfile(currentUser.id, { fullName, email, phone }, currentUser);
-    toast.success('Profile details updated.');
+    const res = await updateUserProfile(currentUser.id, { fullName, email, phone });
+    if (res.ok) toast.success('Profile details updated.');
+    else toast.error(res.error || 'Failed to update profile.');
   };
 
-  const handleChangePassword = (e) => {
+  const handleChangePassword = async (e) => {
     e.preventDefault();
-    if (currentPassword !== currentUser.password) {
-      toast.error('Current password is incorrect.');
+    if (!currentPassword) {
+      toast.error('Enter your current password.');
       return;
     }
     if (newPassword.length < 6) {
@@ -45,7 +46,14 @@ export function FeProfile() {
       toast.error('New password and confirmation do not match.');
       return;
     }
-    updateUserProfile(currentUser.id, { password: newPassword }, currentUser);
+    const res = await updateUserProfile(currentUser.id, {
+      currentPassword,
+      newPassword,
+    });
+    if (!res.ok) {
+      toast.error(res.error || 'Unable to update password.');
+      return;
+    }
     setCurrentPassword('');
     setNewPassword('');
     setConfirmPassword('');

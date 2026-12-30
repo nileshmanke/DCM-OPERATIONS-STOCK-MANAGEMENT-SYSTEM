@@ -1,5 +1,6 @@
 import React from 'react';
 import { Navigate, Outlet, Route, Routes } from 'react-router-dom';
+import { Database, RefreshCw } from 'lucide-react';
 import { DashboardLayout } from './components/layout/DashboardLayout';
 import { useAuth } from './context/AuthContext';
 import { LoginPage } from './pages/auth/LoginPage';
@@ -21,6 +22,50 @@ import { FeDcms } from './pages/fe/FeDcms';
 import { FeProfile } from './pages/fe/FeProfile';
 import { FeReports } from './pages/fe/FeReports';
 import { FeSubmissions } from './pages/fe/FeSubmissions';
+
+function DatabaseSetupScreen({ dbStatus, onRetry }) {
+  return (
+    <div className="flex min-h-screen items-center justify-center bg-[#f4f6f9] p-6">
+      <div className="w-full max-w-xl rounded-3xl border border-slate-200 bg-white p-8 shadow-elevated">
+        <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-amber-100 text-amber-700">
+          <Database className="h-6 w-6" />
+        </div>
+        <h1 className="mt-4 text-xl font-bold text-slate-900">
+          Connect MongoDB Atlas to Start
+        </h1>
+        <p className="mt-2 text-sm text-slate-600">
+          {dbStatus.message || 'MongoDB Atlas is not connected yet. This app uses MongoDB Atlas only (no Local Storage fallback).'}
+        </p>
+
+        <div className="mt-5 space-y-2.5 rounded-2xl border border-slate-200 bg-slate-50 p-4 text-xs text-slate-700">
+          <p className="font-bold text-slate-900">Required Environment Variables:</p>
+          <p>
+            1. Add <code className="rounded bg-white px-1.5 py-0.5 font-mono text-[11px] ring-1 ring-slate-200">MONGODB_URI</code> to <code className="font-mono">.env</code> (local) and Vercel Project Environment Variables.
+          </p>
+          <p>
+            2. Add <code className="rounded bg-white px-1.5 py-0.5 font-mono text-[11px] ring-1 ring-slate-200">JWT_SECRET</code> (random 32+ character secret).
+          </p>
+          <p>
+            3. Optional: <code className="rounded bg-white px-1.5 py-0.5 font-mono text-[11px] ring-1 ring-slate-200">MONGODB_DB_NAME</code> (defaults to <code className="font-mono">dcm_operations</code>).
+          </p>
+          <p className="pt-1 text-slate-500">
+            In MongoDB Atlas → Network Access, ensure your IP (or <code className="font-mono">0.0.0.0/0</code> for Vercel serverless) is allowed.
+          </p>
+        </div>
+
+        <div className="mt-6 flex items-center justify-between gap-3">
+          <p className="text-[11px] text-slate-400">
+            First connection auto-seeds 100 unique dummy DCMs, 4 FCs, 3 FEs, and demo accounts.
+          </p>
+          <button type="button" onClick={onRetry} className="erp-btn-primary">
+            <RefreshCw className="h-4 w-4" />
+            Retry Connection
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
 
 function ProtectedRoleRoute({ allowedRole }) {
   const { isAuthenticated, currentUser } = useAuth();
@@ -49,6 +94,21 @@ function RootRedirect() {
 }
 
 export default function App() {
+  const { authLoading, dbStatus, recheckConnection } = useAuth();
+
+  if (authLoading) {
+    return (
+      <div className="flex min-h-screen flex-col items-center justify-center bg-[#f4f6f9] text-slate-600">
+        <div className="h-9 w-9 animate-spin rounded-full border-4 border-emerald-200 border-t-emerald-600" />
+        <p className="mt-3 text-sm font-medium">Connecting to MongoDB Atlas...</p>
+      </div>
+    );
+  }
+
+  if (dbStatus.checked && !dbStatus.dbConnected) {
+    return <DatabaseSetupScreen dbStatus={dbStatus} onRetry={recheckConnection} />;
+  }
+
   return (
     <Routes>
       <Route path="/" element={<RootRedirect />} />

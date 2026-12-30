@@ -48,7 +48,7 @@ export function LoginPage() {
     }
   };
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
     setError('');
     if (!username.trim() || !password) {
@@ -56,7 +56,7 @@ export function LoginPage() {
       return;
     }
     setSubmitting(true);
-    const res = login(username.trim(), password, roleTab);
+    const res = await login(username.trim(), password, roleTab);
     setSubmitting(false);
     if (!res.ok) {
       setError(res.error);
@@ -94,7 +94,7 @@ export function LoginPage() {
         <div className="relative z-10 my-10 max-w-lg lg:my-0">
           <div className="mb-4 inline-flex items-center gap-2 rounded-full border border-emerald-400/30 bg-emerald-500/10 px-3 py-1 text-xs font-semibold text-emerald-300">
             <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" />
-            Version 1 · Local Storage Persistence · {dcms.length} Active Centres
+            MongoDB Atlas Cloud Sync · Vercel Serverless API
           </div>
           <h1 className="text-3xl font-extrabold leading-tight tracking-tight sm:text-4xl">
             Streamline daily raw material, processing &amp; SFG dispatch operations.
@@ -143,7 +143,7 @@ export function LoginPage() {
         </div>
 
         <p className="relative z-10 text-[11px] text-slate-400">
-          Demonstration environment using browser Local Storage. Demo credentials are not intended for production security.
+          Cloud-backed operations system powered by MongoDB Atlas &amp; HttpOnly JWT sessions. Demo credentials are not intended for production security.
         </p>
       </div>
 

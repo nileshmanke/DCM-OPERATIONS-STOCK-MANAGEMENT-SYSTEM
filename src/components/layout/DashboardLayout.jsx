@@ -44,7 +44,7 @@ export function DashboardLayout({ children }) {
             </div>
             <div className="hidden items-center gap-1.5 rounded-full border border-emerald-200 bg-emerald-50 px-3 py-1.5 text-xs font-semibold text-emerald-700 xl:flex">
               <ShieldCheck className="h-3.5 w-3.5" />
-              <span>Local Storage v{settings?.schemaVersion || '1.0.0'} · {dcms.length} DCMs</span>
+              <span>MongoDB Atlas · {dcms.length} DCMs</span>
             </div>
             <div className="flex items-center gap-2 rounded-full border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-800">
               <span

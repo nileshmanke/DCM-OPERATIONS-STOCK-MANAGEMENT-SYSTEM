@@ -1,116 +1,85 @@
-import React, { createContext, useCallback, useContext, useMemo, useState } from 'react';
-import {
-  readStorage,
-  removeStorage,
-  STORAGE_KEYS,
-  writeStorage,
-} from '../services/localStorageService';
-import { generateUid, normalizeText } from '../utils/formatters';
-import { useAppData } from './AppDataContext';
+import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
+import { checkDbHealth, fetchMeApi, loginApi, logoutApi } from '../services/apiService';
 
 const AuthContext = createContext(null);
 
 export function AuthProvider({ children }) {
-  const { users, fes, logAudit } = useAppData();
-
-  const [session, setSession] = useState(() => {
-    const saved = readStorage(STORAGE_KEYS.sessions, null);
-    if (!saved || !saved.userId) return null;
-    return saved;
+  const [currentUser, setCurrentUser] = useState(null);
+  const [currentFe, setCurrentFe] = useState(null);
+  const [authLoading, setAuthLoading] = useState(true);
+  const [dbStatus, setDbStatus] = useState({
+    checked: false,
+    configured: false,
+    dbConnected: false,
+    message: '',
   });
 
-  // Always resolve fresh user record from sgms_users so profile edits & deactivation take effect immediately
-  const currentUser = useMemo(() => {
-    if (!session?.userId) return null;
-    const found = users.find((u) => u.id === session.userId);
-    if (!found || found.status !== 'Active') return null;
-    return found;
-  }, [session, users]);
+  const recheckConnection = useCallback(async () => {
+    setAuthLoading(true);
+    const health = await checkDbHealth();
+    setDbStatus({
+      checked: true,
+      configured: Boolean(health.configured),
+      dbConnected: Boolean(health.dbConnected),
+      message: health.message || health.error || '',
+    });
 
-  const currentFe = useMemo(() => {
-    if (!currentUser || currentUser.role !== 'fe' || !currentUser.feId) return null;
-    return fes.find((f) => f.id === currentUser.feId) || null;
-  }, [currentUser, fes]);
-
-  const login = useCallback(
-    (username, password, expectedRole) => {
-      const normUser = normalizeText(username);
-      const user = users.find((u) => normalizeText(u.username) === normUser);
-      if (!user) {
-        return { ok: false, error: 'Invalid username or password.' };
+    if (health.dbConnected) {
+      const me = await fetchMeApi();
+      if (me.ok && me.user) {
+        setCurrentUser(me.user);
+        setCurrentFe(me.fe || null);
+      } else {
+        setCurrentUser(null);
+        setCurrentFe(null);
       }
-      if (expectedRole && user.role !== expectedRole) {
-        return {
-          ok: false,
-          error:
-            expectedRole === 'admin'
-              ? 'This account does not have Administrator access. Please use FE Login.'
-              : 'This is an Administrator account. Please switch to the Admin Login tab.',
-        };
-      }
-      if (user.password !== password) {
-        return { ok: false, error: 'Invalid username or password.' };
-      }
-      if (user.status !== 'Active') {
-        return {
-          ok: false,
-          error: 'Your account has been deactivated. Please contact your Administrator.',
-        };
-      }
-
-      const nextSession = {
-        token: generateUid('SES'),
-        userId: user.id,
-        username: user.username,
-        role: user.role,
-        fullName: user.fullName,
-        feId: user.feId || null,
-        loginAt: new Date().toISOString(),
-      };
-      setSession(nextSession);
-      writeStorage(STORAGE_KEYS.sessions, nextSession);
-
-      logAudit({
-        actor: user,
-        action: 'USER_LOGIN',
-        targetType: 'AUTH',
-        targetId: user.id,
-        targetLabel: user.username,
-        details: `${user.role.toUpperCase()} logged in as ${user.fullName}`,
-      });
-
-      return { ok: true, user, session: nextSession };
-    },
-    [users, logAudit]
-  );
-
-  const logout = useCallback(() => {
-    if (currentUser) {
-      logAudit({
-        actor: currentUser,
-        action: 'USER_LOGOUT',
-        targetType: 'AUTH',
-        targetId: currentUser.id,
-        targetLabel: currentUser.username,
-        details: `${currentUser.fullName} logged out`,
-      });
+    } else {
+      setCurrentUser(null);
+      setCurrentFe(null);
     }
-    setSession(null);
-    removeStorage(STORAGE_KEYS.sessions);
-  }, [currentUser, logAudit]);
+    setAuthLoading(false);
+    return health;
+  }, []);
+
+  useEffect(() => {
+    recheckConnection();
+  }, [recheckConnection]);
+
+  const login = useCallback(async (username, password, expectedRole) => {
+    const res = await loginApi({ username, password, expectedRole });
+    if (!res.ok) {
+      return { ok: false, error: res.error || 'Login failed.' };
+    }
+    setCurrentUser(res.user);
+    setCurrentFe(res.fe || null);
+    return { ok: true, user: res.user, fe: res.fe };
+  }, []);
+
+  const logout = useCallback(async () => {
+    await logoutApi();
+    setCurrentUser(null);
+    setCurrentFe(null);
+  }, []);
+
+  const syncCurrentUser = useCallback((updatedUser) => {
+    if (updatedUser) setCurrentUser(updatedUser);
+  }, []);
 
   const value = useMemo(
     () => ({
-      session,
       currentUser,
       currentFe,
+      authLoading,
+      dbStatus,
       isAuthenticated: Boolean(currentUser),
       isAdmin: currentUser?.role === 'admin',
       isFe: currentUser?.role === 'fe',
       login,
       logout,
+      syncCurrentUser,
+      recheckConnection,
     }),
-    [session, currentUser, currentFe, login, logout]
+    [currentUser, currentFe, authLoading, dbStatus, login, logout, syncCurrentUser, recheckConnection]
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

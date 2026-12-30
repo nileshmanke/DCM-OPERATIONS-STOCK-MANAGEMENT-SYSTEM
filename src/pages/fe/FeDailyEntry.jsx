@@ -25,6 +25,7 @@ import { EmptyState } from '../../components/common/EmptyState';
 import { Modal } from '../../components/common/Modal';
 import { PageHeader } from '../../components/common/PageHeader';
 import { StatusBadge } from '../../components/common/StatusBadge';
+import { AddDcmModal } from '../../components/forms/AddDcmModal';
 import { SubmissionReviewModal } from '../../components/forms/SubmissionReviewModal';
 import { useAppData } from '../../context/AppDataContext';
 import { useAuth } from '../../context/AuthContext';
@@ -57,6 +58,7 @@ export function FeDailyEntry() {
   const { currentUser, currentFe } = useAuth();
   const {
     dcms,
+    fcs,
     fcMap,
     rmCommodities,
     sfgCommodities,
@@ -64,6 +66,7 @@ export function FeDailyEntry() {
     dailySubmissions,
     streamIndex,
     settings,
+    addDcm,
     saveFeDraft,
     submitFinalDailyReport,
   } = useAppData();
@@ -105,6 +108,7 @@ export function FeDailyEntry() {
   // Modals
   const [reviewOpen, setReviewOpen] = useState(false);
   const [viewLockedOpen, setViewLockedOpen] = useState(false);
+  const [addDcmOpen, setAddDcmOpen] = useState(false);
   const [dupPrompt, setDupPrompt] = useState(null); // { dcmId, materialType, commodityId, onConfirm }
 
   const autoSaveTimerRef = useRef(null);
@@ -173,13 +177,13 @@ export function FeDailyEntry() {
   useEffect(() => () => cancelAutoSave(), [cancelAutoSave]);
 
   // Keep query string synced with selectedDate
-  const handleDateChange = (nextDate) => {
+  const handleDateChange = async (nextDate) => {
     if (!nextDate) return;
-    // Flush dirty draft immediately before switching dates so nothing is ever lost!
+    // Flush dirty draft to MongoDB Atlas before switching dates so nothing is ever lost!
     if (isDirty && !isLocked) {
       cancelAutoSave();
-      saveFeDraft({ feId, date: selectedDate, entries, notes });
-      toast.info(`Draft for ${formatDate(selectedDate)} saved.`);
+      const flushRes = await saveFeDraft({ feId, date: selectedDate, entries, notes });
+      if (flushRes.ok) toast.info(`Draft for ${formatDate(selectedDate)} saved to MongoDB.`);
     }
     setSelectedDate(nextDate);
     const nextParams = new URLSearchParams(searchParams);
@@ -227,31 +231,38 @@ export function FeDailyEntry() {
     return map;
   }, [computedEntries]);
 
-  // Debounced auto-save whenever entries or notes change
+  // Debounced auto-save to MongoDB Atlas whenever entries or notes change
   useEffect(() => {
     if (!isDirty || isLocked) return undefined;
     cancelAutoSave();
     setSaveState('saving');
-    autoSaveTimerRef.current = setTimeout(() => {
-      const res = saveFeDraft({ feId, date: selectedDate, entries, notes });
+    autoSaveTimerRef.current = setTimeout(async () => {
+      const res = await saveFeDraft({ feId, date: selectedDate, entries, notes });
       if (res.ok) {
         setLastSavedAt(res.updatedAt);
         setSaveState('saved');
         setIsDirty(false);
+      } else {
+        setSaveState('idle');
+        toast.error(res.error || 'Auto-save failed.');
       }
     }, settings?.autoSaveDelayMs || 600);
     return () => cancelAutoSave();
   }, [entries, notes, isDirty, isLocked, feId, selectedDate, saveFeDraft, cancelAutoSave, settings?.autoSaveDelayMs]);
 
-  const handleManualSaveDraft = () => {
+  const handleManualSaveDraft = async () => {
     if (isLocked) return;
     cancelAutoSave();
-    const res = saveFeDraft({ feId, date: selectedDate, entries, notes });
+    setSaveState('saving');
+    const res = await saveFeDraft({ feId, date: selectedDate, entries, notes });
     if (res.ok) {
       setLastSavedAt(res.updatedAt);
       setSaveState('saved');
       setIsDirty(false);
-      toast.success(`Draft saved locally for ${formatDate(selectedDate)}.`);
+      toast.success(`Draft saved to MongoDB Atlas for ${formatDate(selectedDate)}.`);
+    } else {
+      setSaveState('idle');
+      toast.error(res.error || 'Failed to save draft.');
     }
   };
 
@@ -491,7 +502,7 @@ export function FeDailyEntry() {
     setReviewOpen(true);
   };
 
-  const handleConfirmFinalSubmit = () => {
+  const handleConfirmFinalSubmit = async () => {
     cancelAutoSave();
     // Normalize blank inputs to 0 for final locked submission
     const normalized = computedEntries.map((e) => ({
@@ -503,12 +514,11 @@ export function FeDailyEntry() {
       sfgDispatchBags: e.materialType === 'SFG' ? Math.round(toNum(e.sfgDispatchBags)) : 0,
     }));
 
-    const res = submitFinalDailyReport({
+    const res = await submitFinalDailyReport({
       feId,
       date: selectedDate,
       entries: normalized,
       notes,
-      actor: currentUser,
     });
 
     if (!res.ok) {
@@ -518,7 +528,17 @@ export function FeDailyEntry() {
     loadedKeyRef.current = ''; // Force reload into locked mode
     setReviewOpen(false);
     setIsDirty(false);
-    toast.success(`Daily report for ${formatDate(selectedDate)} submitted & locked!`);
+    toast.success(`Daily report for ${formatDate(selectedDate)} submitted & locked in MongoDB Atlas!`);
+  };
+
+  const handleAddDcmInline = async (payload) => {
+    const res = await addDcm(payload);
+    if (!res.ok) {
+      toast.error(res.error || 'Failed to add DCM.');
+      return res;
+    }
+    toast.success(`Added DCM "${payload.name}" (${res.dcm?.id}). Ready for entry!`);
+    return res;
   };
 
   const toggleCard = (dcmId) => {
@@ -570,12 +590,12 @@ export function FeDailyEntry() {
               <>
                 <button
                   type="button"
-                  onClick={() => initializePendingRows('RM')}
+                  onClick={() => setAddDcmOpen(true)}
                   className="erp-btn-secondary text-xs"
-                  title="Quickly create RM entry rows for all pending DCMs"
+                  title="Add a new DCM centre assigned to your account"
                 >
                   <Plus className="h-4 w-4 text-emerald-600" />
-                  Prepare All RM Rows
+                  Add DCM
                 </button>
                 <button
                   type="button"
@@ -1416,6 +1436,18 @@ export function FeDailyEntry() {
         onClose={() => setViewLockedOpen(false)}
         submission={submission}
         isAdmin={false}
+      />
+
+      {/* Quick Add DCM Modal (directly from Daily Entry!) */}
+      <AddDcmModal
+        open={addDcmOpen}
+        onClose={() => setAddDcmOpen(false)}
+        onSubmit={handleAddDcmInline}
+        isAdmin={false}
+        currentFe={currentFe}
+        dcms={dcms}
+        fcs={fcs}
+        rmCommodities={rmCommodities}
       />
     </div>
   );

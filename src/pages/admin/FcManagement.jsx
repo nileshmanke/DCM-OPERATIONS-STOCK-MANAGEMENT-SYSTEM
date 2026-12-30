@@ -50,7 +50,7 @@ export function FcManagement() {
     setModalOpen(true);
   };
 
-  const handleSave = (e) => {
+  const handleSave = async (e) => {
     e.preventDefault();
     const res = validateFcForm(form, fcs, editing?.id || null);
     if (!res.valid) {
@@ -58,10 +58,12 @@ export function FcManagement() {
       return;
     }
     if (editing) {
-      updateFc(editing.id, form, currentUser);
+      const out = await updateFc(editing.id, form);
+      if (!out.ok) { toast.error(out.error); return; }
       toast.success(`Updated FC "${form.name}".`);
     } else {
-      addFc(form, currentUser);
+      const out = await addFc(form);
+      if (!out.ok) { toast.error(out.error); return; }
       toast.success(`Added FC "${form.name}".`);
     }
     setModalOpen(false);
@@ -88,9 +90,10 @@ export function FcManagement() {
           </button>
           <button
             type="button"
-            onClick={() => {
-              toggleFcStatus(r.id, currentUser);
-              toast.success(`${r.name} marked ${r.status === 'Active' ? 'Inactive' : 'Active'}.`);
+            onClick={async () => {
+              const out = await toggleFcStatus(r.id);
+              if (!out.ok) toast.error(out.error);
+              else toast.success(`${r.name} marked ${r.status === 'Active' ? 'Inactive' : 'Active'}.`);
             }}
             className="rounded-lg p-1.5 text-slate-500 hover:bg-amber-50 hover:text-amber-700"
             title="Toggle Status"
@@ -168,8 +171,8 @@ export function FcManagement() {
       <ConfirmDialog
         open={Boolean(deleteTarget)}
         onClose={() => setDeleteTarget(null)}
-        onConfirm={() => {
-          const res = deleteFc(deleteTarget.id, currentUser);
+        onConfirm={async () => {
+          const res = await deleteFc(deleteTarget.id);
           if (!res.ok) toast.error(res.error);
           else toast.success(`Deleted FC "${deleteTarget.name}".`);
           setDeleteTarget(null);

@@ -67,7 +67,7 @@ export function FeManagement() {
     setModalOpen(true);
   };
 
-  const handleSave = (e) => {
+  const handleSave = async (e) => {
     e.preventDefault();
     const res = validateFeForm(form, users, fes, editing?.id || null);
     if (!res.valid) {
@@ -75,10 +75,12 @@ export function FeManagement() {
       return;
     }
     if (editing) {
-      updateFe(editing.id, form, currentUser);
+      const out = await updateFe(editing.id, form);
+      if (!out.ok) { toast.error(out.error); return; }
       toast.success(`Updated FE account "${form.name}".`);
     } else {
-      addFe(form, currentUser);
+      const out = await addFe(form);
+      if (!out.ok) { toast.error(out.error); return; }
       toast.success(`Created FE account "${form.username}" (${form.name}).`);
     }
     setModalOpen(false);
@@ -119,9 +121,10 @@ export function FeManagement() {
           </button>
           <button
             type="button"
-            onClick={() => {
-              toggleFeStatus(r.id, currentUser);
-              toast.success(`${r.name} account ${r.status === 'Active' ? 'deactivated' : 'activated'}.`);
+            onClick={async () => {
+              const out = await toggleFeStatus(r.id);
+              if (!out.ok) toast.error(out.error);
+              else toast.success(`${r.name} account ${r.status === 'Active' ? 'deactivated' : 'activated'}.`);
             }}
             className="rounded-lg p-1.5 text-slate-500 hover:bg-amber-50 hover:text-amber-700"
             title={r.status === 'Active' ? 'Deactivate Account' : 'Activate Account'}
@@ -152,7 +155,7 @@ export function FeManagement() {
         open={modalOpen}
         onClose={() => setModalOpen(false)}
         title={editing ? `Edit FE Account (${editing.id})` : 'Create Field Executive Account'}
-        subtitle="Demo credential storage inside Local Storage (sgms_users & sgms_fes)."
+        subtitle="Passwords are hashed with bcrypt and stored securely in MongoDB Atlas."
         footer={
           <>
             <button type="button" onClick={() => setModalOpen(false)} className="erp-btn-secondary">Cancel</button>
