@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Edit2, Package, Plus, Trash2 } from 'lucide-react';
+import { Edit2, Loader2, Package, Plus, Trash2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { ConfirmDialog } from '../../components/common/ConfirmDialog';
 import { Modal } from '../../components/common/Modal';
@@ -23,6 +23,7 @@ export function CommodityManagement() {
   const [modalState, setModalState] = useState(null); // { category: 'RM'|'SFG', editing: obj|null }
   const [form, setForm] = useState({ name: '', description: '', avgBagWeightKg: 10, status: 'Active' });
   const [errors, setErrors] = useState({});
+  const [saving, setSaving] = useState(false);
   const [deleteTarget, setDeleteTarget] = useState(null); // { category, item }
 
   const openAdd = (category) => {
@@ -44,6 +45,7 @@ export function CommodityManagement() {
 
   const handleSave = async (e) => {
     e.preventDefault();
+    if (saving) return;
     const { category, editing } = modalState;
     const pool = category === 'SFG' ? sfgCommodities : rmCommodities;
     const res = validateCommodityForm(form, pool, editing?.id || null);
@@ -51,16 +53,21 @@ export function CommodityManagement() {
       setErrors(res.errors);
       return;
     }
-    if (editing) {
-      const out = await updateCommodity(category, editing.id, form);
-      if (!out.ok) { toast.error(out.error); return; }
-      toast.success(`Updated ${category} commodity "${form.name}".`);
-    } else {
-      const out = await addCommodity(category, form);
-      if (!out.ok) { toast.error(out.error); return; }
-      toast.success(`Added ${category} commodity "${form.name}".`);
+    setSaving(true);
+    try {
+      if (editing) {
+        const out = await updateCommodity(category, editing.id, form);
+        if (!out.ok) { toast.error(out.error); return; }
+        toast.success(`Updated ${category} commodity "${form.name}".`);
+      } else {
+        const out = await addCommodity(category, form);
+        if (!out.ok) { toast.error(out.error); return; }
+        toast.success(`Added ${category} commodity "${form.name}".`);
+      }
+      setModalState(null);
+    } finally {
+      setSaving(false);
     }
-    setModalState(null);
   };
 
   const usageCount = (category, id) =>
@@ -170,9 +177,10 @@ export function CommodityManagement() {
         subtitle={`Changes take effect immediately inside ${modalState?.category} dropdowns without touching the other category.`}
         footer={
           <>
-            <button type="button" onClick={() => setModalState(null)} className="erp-btn-secondary">Cancel</button>
-            <button type="submit" form="comm-form" className="erp-btn-primary">
-              {modalState?.editing ? 'Save Changes' : 'Add Commodity'}
+            <button type="button" disabled={saving} onClick={() => setModalState(null)} className="erp-btn-secondary">Cancel</button>
+            <button type="submit" disabled={saving} form="comm-form" className="erp-btn-primary">
+              {saving && <Loader2 className="h-4 w-4 animate-spin" />}
+              {saving ? 'Saving...' : modalState?.editing ? 'Save Changes' : 'Add Commodity'}
             </button>
           </>
         }

@@ -10,6 +10,7 @@ import {
   INITIAL_FCS,
   INITIAL_FES,
 } from '../../src/data/initialDcmData.js';
+import { isSeedVerified, markSeedVerified } from './db.js';
 import {
   AuditLog,
   DailyDraft,
@@ -32,10 +33,17 @@ export function normalizeText(str) {
 
 export async function seedDatabase({ forceReset = false } = {}) {
   if (!forceReset) {
-    const existingUsers = await User.countDocuments();
-    if (existingUsers > 0) {
+    // Skip redundant MongoDB countDocuments() roundtrip on every warm API request!
+    if (isSeedVerified()) {
+      return { seeded: false, cached: true };
+    }
+    const existingUsers = await User.exists({});
+    if (existingUsers) {
+      markSeedVerified(true);
       return { seeded: false };
     }
+  } else {
+    markSeedVerified(false);
   }
 
   if (forceReset) {
@@ -136,5 +144,6 @@ export async function seedDatabase({ forceReset = false } = {}) {
     }),
   ]);
 
+  markSeedVerified(true);
   return { seeded: true, dcmCount: dcmDocs.length };
 }

@@ -2,6 +2,7 @@ import bcrypt from 'bcryptjs';
 import {
   clearAuthCookie,
   getAuthenticatedUser,
+  getTokenPayload,
   sanitizeUser,
   setAuthCookie,
   signAuthToken,
@@ -24,6 +25,7 @@ import { MONGO_SCHEMA_VERSION, normalizeText, seedDatabase } from './_lib/seed.j
 import {
   computeLedgerFromMemory,
   rebuildAndPersistLedger,
+  rebuildStreamsLedger,
   roundQty,
   summarizeEntries,
   toNum,
@@ -126,6 +128,42 @@ function applyCors(req, res) {
   }
 }
 
+async function loadBootstrapForUser(currentUser) {
+  const isAdmin = currentUser.role === 'admin';
+  const [fcs, fes, dcms, rmCommodities, sfgCommodities, settingsDoc, users, dailyDrafts, dailySubmissions, stockLedger, auditLogs] = await Promise.all([
+    Fc.find().sort({ id: 1 }).lean(),
+    Fe.find().sort({ id: 1 }).lean(),
+    isAdmin ? Dcm.find().sort({ id: 1 }).lean() : Dcm.find({ feId: currentUser.feId }).sort({ id: 1 }).lean(),
+    RmCommodity.find().sort({ id: 1 }).lean(),
+    SfgCommodity.find().sort({ id: 1 }).lean(),
+    Setting.findOne({ key: 'app' }).lean(),
+    isAdmin ? User.find().sort({ id: 1 }).lean() : Promise.resolve([currentUser]),
+    isAdmin ? DailyDraft.find().lean() : DailyDraft.find({ feId: currentUser.feId }).lean(),
+    isAdmin ? DailySubmission.find().lean() : DailySubmission.find({ feId: currentUser.feId }).lean(),
+    isAdmin ? StockLedger.find().lean() : StockLedger.find({ feId: currentUser.feId }).lean(),
+    isAdmin
+      ? AuditLog.find().sort({ timestamp: -1 }).limit(300).lean()
+      : AuditLog.find({ actorId: currentUser.id }).sort({ timestamp: -1 }).limit(100).lean(),
+  ]);
+  return {
+    users: users.map(sanitizeUser),
+    fcs: fcs.map(stripId),
+    fes: fes.map(stripId),
+    dcms: dcms.map(stripId),
+    rmCommodities: rmCommodities.map(stripId),
+    sfgCommodities: sfgCommodities.map(stripId),
+    dailyDrafts: dailyDrafts.map(stripId),
+    dailySubmissions: dailySubmissions.map(stripId),
+    stockLedger: stockLedger.map(stripId),
+    auditLogs: auditLogs.map(stripId),
+    settings: stripId(settingsDoc) || { schemaVersion: MONGO_SCHEMA_VERSION, allowNegativeStock: false, autoSaveDelayMs: 600 },
+  };
+}
+
+function collectStreamKeys(entries = []) {
+  return [...new Set(entries.filter((e) => e?.dcmId && e?.commodityId).map((e) => `${e.dcmId}|${e.materialType || 'RM'}|${e.commodityId}`))];
+}
+
 export default async function handler(req, res) {
   applyCors(req, res);
   if (req.method === 'OPTIONS') {
@@ -202,31 +240,37 @@ export default async function handler(req, res) {
       const safe = sanitizeUser(user);
       const token = signAuthToken(safe);
       setAuthCookie(req, res, token);
-      const fe = safe.feId ? stripId(await Fe.findOne({ id: safe.feId }).lean()) : null;
-      await addAudit({
-        actor: safe,
-        action: 'USER_LOGIN',
-        targetType: 'AUTH',
-        targetId: safe.id,
-        targetLabel: safe.username,
-        details: `${safe.role.toUpperCase()} logged in as ${safe.fullName}`,
-      });
-      return sendJson(res, 200, { ok: true, user: safe, fe });
+
+      // Run FE lookup, audit log, AND full bootstrap ALL IN PARALLEL so login lands instantly on a populated dashboard!
+      const [feDoc, bootstrap] = await Promise.all([
+        safe.feId ? Fe.findOne({ id: safe.feId }).lean() : Promise.resolve(null),
+        loadBootstrapForUser(safe),
+        addAudit({
+          actor: safe,
+          action: 'USER_LOGIN',
+          targetType: 'AUTH',
+          targetId: safe.id,
+          targetLabel: safe.username,
+          details: `${safe.role.toUpperCase()} logged in as ${safe.fullName}`,
+        }),
+      ]);
+      return sendJson(res, 200, { ok: true, user: safe, fe: stripId(feDoc), bootstrap });
     }
 
     if (apiPath === '/auth/logout' && method === 'POST') {
-      const actor = await getAuthenticatedUser(req);
-      if (actor) {
+      // Zero extra DB lookup: decode JWT directly and clear cookie immediately!
+      const payload = getTokenPayload(req);
+      clearAuthCookie(req, res);
+      if (payload?.sub) {
         await addAudit({
-          actor,
+          actor: { id: payload.sub, fullName: payload.username, username: payload.username, role: payload.role },
           action: 'USER_LOGOUT',
           targetType: 'AUTH',
-          targetId: actor.id,
-          targetLabel: actor.username,
-          details: `${actor.fullName} logged out`,
-        });
+          targetId: payload.sub,
+          targetLabel: payload.username,
+          details: `${payload.username} logged out`,
+        }).catch(() => {});
       }
-      clearAuthCookie(req, res);
       return sendJson(res, 200, { ok: true });
     }
 
@@ -254,39 +298,8 @@ export default async function handler(req, res) {
 
     // ---------------- BOOTSTRAP ----------------
     if (apiPath === '/bootstrap' && method === 'GET') {
-      const [fcs, fes, dcms, rmCommodities, sfgCommodities, settingsDoc] = await Promise.all([
-        Fc.find().sort({ id: 1 }).lean(),
-        Fe.find().sort({ id: 1 }).lean(),
-        isAdmin ? Dcm.find().sort({ id: 1 }).lean() : Dcm.find({ feId: currentUser.feId }).sort({ id: 1 }).lean(),
-        RmCommodity.find().sort({ id: 1 }).lean(),
-        SfgCommodity.find().sort({ id: 1 }).lean(),
-        Setting.findOne({ key: 'app' }).lean(),
-      ]);
-
-      const [users, dailyDrafts, dailySubmissions, stockLedger, auditLogs] = await Promise.all([
-        isAdmin ? User.find().sort({ id: 1 }).lean() : Promise.resolve([currentUser]),
-        isAdmin ? DailyDraft.find().lean() : DailyDraft.find({ feId: currentUser.feId }).lean(),
-        isAdmin ? DailySubmission.find().lean() : DailySubmission.find({ feId: currentUser.feId }).lean(),
-        isAdmin ? StockLedger.find().lean() : StockLedger.find({ feId: currentUser.feId }).lean(),
-        isAdmin
-          ? AuditLog.find().sort({ timestamp: -1 }).limit(300).lean()
-          : AuditLog.find({ actorId: currentUser.id }).sort({ timestamp: -1 }).limit(100).lean(),
-      ]);
-
-      return sendJson(res, 200, {
-        ok: true,
-        users: users.map(sanitizeUser),
-        fcs: fcs.map(stripId),
-        fes: fes.map(stripId),
-        dcms: dcms.map(stripId),
-        rmCommodities: rmCommodities.map(stripId),
-        sfgCommodities: sfgCommodities.map(stripId),
-        dailyDrafts: dailyDrafts.map(stripId),
-        dailySubmissions: dailySubmissions.map(stripId),
-        stockLedger: stockLedger.map(stripId),
-        auditLogs: auditLogs.map(stripId),
-        settings: stripId(settingsDoc) || { schemaVersion: MONGO_SCHEMA_VERSION, allowNegativeStock: false, autoSaveDelayMs: 600 },
-      });
+      const data = await loadBootstrapForUser(currentUser);
+      return sendJson(res, 200, { ok: true, ...data });
     }
 
     // ---------------- PROFILE ----------------
@@ -670,7 +683,7 @@ export default async function handler(req, res) {
       dcm.updatedAt = new Date().toISOString();
       dcm.markModified(field);
       await dcm.save();
-      await rebuildAndPersistLedger();
+      await rebuildStreamsLedger([`${dcmId}|${materialType || 'RM'}|${commodityId}`]);
       await addAudit({
         actor: currentUser,
         action: 'INITIAL_OPENING_BALANCE_UPDATED',
@@ -725,7 +738,10 @@ export default async function handler(req, res) {
       }
       existing.updatedAt = new Date().toISOString();
       await existing.save();
-      await rebuildAndPersistLedger();
+      if (body.initialOpeningBalances && typeof body.initialOpeningBalances === 'object') {
+        const keys = Object.keys(body.initialOpeningBalances).map((c) => `${id}|RM|${c}`);
+        await rebuildStreamsLedger(keys);
+      }
       await addAudit({ actor: currentUser, action: 'DCM_UPDATED', targetType: 'DCM', targetId: id, targetLabel: name, details: `Updated DCM ${name} (${id})` });
       return sendJson(res, 200, { ok: true, dcm: stripId(existing) });
     }
@@ -735,8 +751,10 @@ export default async function handler(req, res) {
       const id = decodeURIComponent(dcmMatch[1]);
       const deleted = await Dcm.findOneAndDelete({ id }).lean();
       if (!deleted) return sendJson(res, 404, { error: 'DCM not found.' });
-      await rebuildAndPersistLedger();
-      await addAudit({ actor: currentUser, action: 'DCM_DELETED', targetType: 'DCM', targetId: id, targetLabel: deleted.name, details: `Deleted DCM ${deleted.name}` });
+      await Promise.all([
+        StockLedger.deleteMany({ dcmId: id }),
+        addAudit({ actor: currentUser, action: 'DCM_DELETED', targetType: 'DCM', targetId: id, targetLabel: deleted.name, details: `Deleted DCM ${deleted.name}` }),
+      ]);
       return sendJson(res, 200, { ok: true });
     }
 
@@ -819,7 +837,10 @@ export default async function handler(req, res) {
       const { feId: reqFeId, date, entries = [], notes = '' } = await readJsonBody(req);
       const feId = isAdmin ? reqFeId : currentUser.feId;
       if (!feId || !date) return sendJson(res, 400, { error: 'feId and date are required.' });
-      const lockedSub = await DailySubmission.findOne({ feId, date, locked: true }).lean();
+      const [lockedSub, existing] = await Promise.all([
+        DailySubmission.exists({ feId, date, locked: true }),
+        DailyDraft.findOne({ feId, date }).lean(),
+      ]);
       if (lockedSub) return sendJson(res, 409, { error: 'Report is submitted and locked. Draft cannot be saved.' });
       const now = new Date().toISOString();
       const cleaned = entries.map((e) => {
@@ -827,29 +848,20 @@ export default async function handler(req, res) {
         delete copy._openingMeta;
         return copy;
       });
-      const existing = await DailyDraft.findOne({ feId, date });
-      let doc;
-      if (existing) {
-        existing.entries = cleaned;
-        existing.notes = notes;
-        existing.updatedAt = now;
-        existing.savedCount = (existing.savedCount || 0) + 1;
-        await existing.save();
-        doc = stripId(existing);
-      } else {
-        doc = {
-          id: uid('DRF'),
-          feId,
-          date,
-          entries: cleaned,
-          notes,
-          updatedAt: now,
-          savedCount: 1,
-        };
-        await DailyDraft.create(doc);
-      }
-      await rebuildAndPersistLedger();
-      return sendJson(res, 200, { ok: true, draft: doc });
+      const prevStreams = collectStreamKeys(existing?.entries || []);
+      const nextStreams = collectStreamKeys(cleaned);
+      const doc = await DailyDraft.findOneAndUpdate(
+        { feId, date },
+        {
+          $set: { entries: cleaned, notes, updatedAt: now },
+          $inc: { savedCount: 1 },
+          $setOnInsert: { id: uid('DRF') },
+        },
+        { upsert: true, new: true }
+      ).lean();
+      // Only update touched streams (fast targeted upsert instead of wiping whole ledger!)
+      await rebuildStreamsLedger([...prevStreams, ...nextStreams]);
+      return sendJson(res, 200, { ok: true, draft: stripId(doc) });
     }
 
     // ---------------- SUBMISSIONS ----------------
@@ -860,30 +872,36 @@ export default async function handler(req, res) {
       if (!Array.isArray(entries) || entries.length === 0) {
         return sendJson(res, 400, { error: 'At least one entry is required before submitting.' });
       }
-      const feDoc = await Fe.findOne({ id: feId }).lean();
+
+      const now = new Date().toISOString();
+      const cleanedEntries = entries.map((e) => {
+        const copy = { ...e };
+        delete copy._openingMeta;
+        return {
+          ...copy,
+          materialType: copy.materialType === 'SFG' ? 'SFG' : 'RM',
+          inward: roundQty(toNum(copy.inward)),
+          processing: roundQty(toNum(copy.processing)),
+          wastage: roundQty(toNum(copy.wastage)),
+          sfgDispatchKg: copy.materialType === 'SFG' ? roundQty(toNum(copy.sfgDispatchKg)) : 0,
+          sfgDispatchBags: copy.materialType === 'SFG' ? Math.round(toNum(copy.sfgDispatchBags)) : 0,
+        };
+      });
+      const touchedDcmIds = [...new Set(cleanedEntries.map((e) => e.dcmId).filter(Boolean))];
+
+      // Single parallel read scoped strictly to affected DCMs + this FE/date!
+      const [feDoc, existingSub, dcms, relatedSubs, relatedDrafts, settingsDoc] = await Promise.all([
+        Fe.findOne({ id: feId }).lean(),
+        DailySubmission.findOne({ feId, date }).lean(),
+        Dcm.find({ id: { $in: touchedDcmIds } }).lean(),
+        DailySubmission.find({ 'entries.dcmId': { $in: touchedDcmIds } }).lean(),
+        DailyDraft.find({ 'entries.dcmId': { $in: touchedDcmIds } }).lean(),
+        Setting.findOne({ key: 'app' }).lean(),
+      ]);
       if (!feDoc) return sendJson(res, 404, { error: 'FE not found.' });
-      const existingSub = await DailySubmission.findOne({ feId, date }).lean();
       if (existingSub && existingSub.locked) {
         return sendJson(res, 409, { error: 'This date is already submitted and locked.' });
       }
-
-      const [dcms, allSubs, allDrafts, settingsDoc] = await Promise.all([
-        Dcm.find().lean(),
-        DailySubmission.find().lean(),
-        DailyDraft.find().lean(),
-        Setting.findOne({ key: 'app' }).lean(),
-      ]);
-
-      const now = new Date().toISOString();
-      const cleanedEntries = entries.map((e) => ({
-        ...e,
-        materialType: e.materialType === 'SFG' ? 'SFG' : 'RM',
-        inward: roundQty(toNum(e.inward)),
-        processing: roundQty(toNum(e.processing)),
-        wastage: roundQty(toNum(e.wastage)),
-        sfgDispatchKg: e.materialType === 'SFG' ? roundQty(toNum(e.sfgDispatchKg)) : 0,
-        sfgDispatchBags: e.materialType === 'SFG' ? Math.round(toNum(e.sfgDispatchBags)) : 0,
-      }));
 
       const candidateSub = existingSub
         ? {
@@ -917,11 +935,11 @@ export default async function handler(req, res) {
             history: [],
           };
 
-      // Validate negative closing stock across entire projected ledger!
+      // Validate negative closing stock across affected streams only!
       const projectedSubs = existingSub
-        ? allSubs.map((s) => (s.id === existingSub.id ? candidateSub : s))
-        : [...allSubs, candidateSub];
-      const projectedDrafts = allDrafts.filter((d) => !(d.feId === feId && d.date === date));
+        ? relatedSubs.map((s) => (s.id === existingSub.id ? candidateSub : s))
+        : [...relatedSubs, candidateSub];
+      const projectedDrafts = relatedDrafts.filter((d) => !(d.feId === feId && d.date === date));
       const { ledgerRows } = computeLedgerFromMemory({ dcms, submissions: projectedSubs, drafts: projectedDrafts });
       if (!settingsDoc?.allowNegativeStock) {
         const neg = ledgerRows.find((r) => r.closingStock < -0.001 && r.feId === feId && r.date >= date);
@@ -935,37 +953,56 @@ export default async function handler(req, res) {
       const summary = summarizeEntries(cleanedEntries);
       candidateSub.summary = summary;
       if (existingSub) {
-        const orig = existingSub.originalSnapshot || {
+        candidateSub.originalSnapshot = existingSub.originalSnapshot || {
           version: existingSub.version || 1,
           submittedAt: existingSub.submittedAt,
           submittedBy: existingSub.submittedBy,
           entries: existingSub.entries,
           summary: existingSub.summary,
         };
-        candidateSub.originalSnapshot = orig;
         candidateSub.history = [
           ...(existingSub.history || []),
           { version: candidateSub.version, action: 'Resubmitted', timestamp: now, actor: currentUser.fullName, reason: existingSub.unlockReason || 'Corrected after Admin unlock', entries: cleanedEntries, summary },
         ];
-        await DailySubmission.updateOne({ id: existingSub.id }, { $set: candidateSub });
       } else {
         candidateSub.originalSnapshot = { version: 1, submittedAt: now, submittedBy: currentUser.fullName, entries: cleanedEntries, summary };
         candidateSub.history = [{ version: 1, action: 'Submitted', timestamp: now, actor: currentUser.fullName, reason: 'Initial final daily submission', entries: cleanedEntries, summary }];
-        await DailySubmission.create(candidateSub);
       }
 
-      await DailyDraft.deleteOne({ feId, date });
-      await rebuildAndPersistLedger();
-      const finalDoc = stripId(await DailySubmission.findOne({ feId, date }).lean());
-      await addAudit({
-        actor: currentUser,
-        action: finalDoc.status === 'Resubmitted' ? 'REPORT_RESUBMITTED' : 'REPORT_SUBMITTED',
-        targetType: 'SUBMISSION',
-        targetId: finalDoc.id,
-        targetLabel: `${feDoc.name} · ${date}`,
-        details: `${finalDoc.status} report (v${finalDoc.version}) with ${finalDoc.entries.length} records. RM Inward: ${finalDoc.summary.rmInward} kg, Processing: ${finalDoc.summary.rmProcessing} kg, SFG Dispatch: ${finalDoc.summary.sfgDispatchKg} kg.`,
-      });
-      return sendJson(res, 200, { ok: true, submission: finalDoc });
+      const touchedStreams = collectStreamKeys([...(existingSub?.entries || []), ...cleanedEntries]);
+      const targetStreamSet = new Set(touchedStreams);
+      const scopedLedger = ledgerRows.filter((r) => targetStreamSet.has(r.streamKey));
+      const keptKeys = scopedLedger.map((r) => r.key);
+
+      // Persist submission, remove draft, update touched ledger rows, and write audit ALL IN PARALLEL!
+      const [, , , auditLog] = await Promise.all([
+        existingSub
+          ? DailySubmission.updateOne({ id: existingSub.id }, { $set: candidateSub })
+          : DailySubmission.create(candidateSub),
+        DailyDraft.deleteOne({ feId, date }),
+        (async () => {
+          await StockLedger.deleteMany({
+            streamKey: { $in: touchedStreams },
+            ...(keptKeys.length ? { key: { $nin: keptKeys } } : {}),
+          });
+          if (scopedLedger.length > 0) {
+            await StockLedger.bulkWrite(
+              scopedLedger.map((r) => ({ replaceOne: { filter: { key: r.key }, replacement: r, upsert: true } })),
+              { ordered: false }
+            );
+          }
+        })(),
+        addAudit({
+          actor: currentUser,
+          action: candidateSub.status === 'Resubmitted' ? 'REPORT_RESUBMITTED' : 'REPORT_SUBMITTED',
+          targetType: 'SUBMISSION',
+          targetId: candidateSub.id,
+          targetLabel: `${feDoc.name} · ${date}`,
+          details: `${candidateSub.status} report (v${candidateSub.version}) with ${candidateSub.entries.length} records. RM Inward: ${summary.rmInward} kg, Processing: ${summary.rmProcessing} kg, SFG Dispatch: ${summary.sfgDispatchKg} kg.`,
+        }),
+      ]);
+
+      return sendJson(res, 200, { ok: true, submission: stripId(candidateSub), auditLog });
     }
 
     const unlockMatch = /^\/submissions\/([^/]+)\/unlock$/.exec(apiPath);
@@ -993,19 +1030,22 @@ export default async function handler(req, res) {
       ];
       sub.markModified('history');
       sub.markModified('originalSnapshot');
-      await sub.save();
 
-      await DailyDraft.findOneAndUpdate(
-        { feId: sub.feId, date: sub.date },
-        {
-          $set: { entries: sub.entries, notes: sub.notes || '', updatedAt: now },
-          $setOnInsert: { id: uid('DRF'), savedCount: 1 },
-        },
-        { upsert: true }
-      );
-      await rebuildAndPersistLedger();
-      await addAudit({ actor: currentUser, action: 'REPORT_UNLOCKED', targetType: 'SUBMISSION', targetId: id, targetLabel: `${sub.feName} · ${sub.date}`, details: `Admin unlocked v${sub.version} report for correction.`, reason: cleanReason });
-      return sendJson(res, 200, { ok: true, submission: stripId(sub) });
+      const draftId = uid('DRF');
+      const [, draftDoc, auditLog] = await Promise.all([
+        sub.save(),
+        DailyDraft.findOneAndUpdate(
+          { feId: sub.feId, date: sub.date },
+          {
+            $set: { entries: sub.entries, notes: sub.notes || '', updatedAt: now },
+            $setOnInsert: { id: draftId, savedCount: 1 },
+          },
+          { upsert: true, new: true }
+        ).lean(),
+        addAudit({ actor: currentUser, action: 'REPORT_UNLOCKED', targetType: 'SUBMISSION', targetId: id, targetLabel: `${sub.feName} · ${sub.date}`, details: `Admin unlocked v${sub.version} report for correction.`, reason: cleanReason }),
+      ]);
+      await rebuildStreamsLedger(collectStreamKeys(sub.entries));
+      return sendJson(res, 200, { ok: true, submission: stripId(sub), draft: stripId(draftDoc), auditLog });
     }
 
     const correctMatch = /^\/submissions\/([^/]+)\/correct$/.exec(apiPath);
@@ -1071,7 +1111,7 @@ export default async function handler(req, res) {
           },
         }
       );
-      await rebuildAndPersistLedger();
+      await rebuildStreamsLedger([`${oldEntry.dcmId}|${oldEntry.materialType || 'RM'}|${oldEntry.commodityId}`]);
       await addAudit({
         actor: currentUser,
         action: 'HISTORICAL_STOCK_CORRECTION',

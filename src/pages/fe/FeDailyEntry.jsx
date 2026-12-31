@@ -10,6 +10,7 @@ import {
   ChevronRight,
   ChevronUp,
   Info,
+  Loader2,
   Lock,
   LockOpen,
   Plus,
@@ -109,6 +110,8 @@ export function FeDailyEntry() {
   const [reviewOpen, setReviewOpen] = useState(false);
   const [viewLockedOpen, setViewLockedOpen] = useState(false);
   const [addDcmOpen, setAddDcmOpen] = useState(false);
+  const [isSavingDraft, setIsSavingDraft] = useState(false);
+  const [isSubmittingReport, setIsSubmittingReport] = useState(false);
   const [dupPrompt, setDupPrompt] = useState(null); // { dcmId, materialType, commodityId, onConfirm }
 
   const autoSaveTimerRef = useRef(null);
@@ -251,18 +254,23 @@ export function FeDailyEntry() {
   }, [entries, notes, isDirty, isLocked, feId, selectedDate, saveFeDraft, cancelAutoSave, settings?.autoSaveDelayMs]);
 
   const handleManualSaveDraft = async () => {
-    if (isLocked) return;
+    if (isLocked || isSavingDraft || isSubmittingReport) return;
     cancelAutoSave();
+    setIsSavingDraft(true);
     setSaveState('saving');
-    const res = await saveFeDraft({ feId, date: selectedDate, entries, notes });
-    if (res.ok) {
-      setLastSavedAt(res.updatedAt);
-      setSaveState('saved');
-      setIsDirty(false);
-      toast.success(`Draft saved to MongoDB Atlas for ${formatDate(selectedDate)}.`);
-    } else {
-      setSaveState('idle');
-      toast.error(res.error || 'Failed to save draft.');
+    try {
+      const res = await saveFeDraft({ feId, date: selectedDate, entries, notes });
+      if (res.ok) {
+        setLastSavedAt(res.updatedAt);
+        setSaveState('saved');
+        setIsDirty(false);
+        toast.success(`Draft saved to MongoDB Atlas for ${formatDate(selectedDate)}.`);
+      } else {
+        setSaveState('idle');
+        toast.error(res.error || 'Failed to save draft.');
+      }
+    } finally {
+      setIsSavingDraft(false);
     }
   };
 
@@ -503,32 +511,38 @@ export function FeDailyEntry() {
   };
 
   const handleConfirmFinalSubmit = async () => {
+    if (isSubmittingReport) return;
     cancelAutoSave();
-    // Normalize blank inputs to 0 for final locked submission
-    const normalized = computedEntries.map((e) => ({
-      ...e,
-      inward: roundQty(toNum(e.inward)),
-      processing: roundQty(toNum(e.processing)),
-      wastage: roundQty(toNum(e.wastage)),
-      sfgDispatchKg: e.materialType === 'SFG' ? roundQty(toNum(e.sfgDispatchKg)) : 0,
-      sfgDispatchBags: e.materialType === 'SFG' ? Math.round(toNum(e.sfgDispatchBags)) : 0,
-    }));
+    setIsSubmittingReport(true);
+    try {
+      // Normalize blank inputs to 0 for final locked submission
+      const normalized = computedEntries.map((e) => ({
+        ...e,
+        inward: roundQty(toNum(e.inward)),
+        processing: roundQty(toNum(e.processing)),
+        wastage: roundQty(toNum(e.wastage)),
+        sfgDispatchKg: e.materialType === 'SFG' ? roundQty(toNum(e.sfgDispatchKg)) : 0,
+        sfgDispatchBags: e.materialType === 'SFG' ? Math.round(toNum(e.sfgDispatchBags)) : 0,
+      }));
 
-    const res = await submitFinalDailyReport({
-      feId,
-      date: selectedDate,
-      entries: normalized,
-      notes,
-    });
+      const res = await submitFinalDailyReport({
+        feId,
+        date: selectedDate,
+        entries: normalized,
+        notes,
+      });
 
-    if (!res.ok) {
-      toast.error(res.error);
-      return;
+      if (!res.ok) {
+        toast.error(res.error);
+        return;
+      }
+      loadedKeyRef.current = ''; // Force reload into locked mode
+      setReviewOpen(false);
+      setIsDirty(false);
+      toast.success(`Daily report for ${formatDate(selectedDate)} submitted & locked in MongoDB Atlas!`);
+    } finally {
+      setIsSubmittingReport(false);
     }
-    loadedKeyRef.current = ''; // Force reload into locked mode
-    setReviewOpen(false);
-    setIsDirty(false);
-    toast.success(`Daily report for ${formatDate(selectedDate)} submitted & locked in MongoDB Atlas!`);
   };
 
   const handleAddDcmInline = async (payload) => {
@@ -599,19 +613,21 @@ export function FeDailyEntry() {
               <>
                 <button
                   type="button"
+                  disabled={isSavingDraft || isSubmittingReport}
                   onClick={handleManualSaveDraft}
                   className="erp-btn-secondary"
                 >
-                  <Save className="h-4 w-4" />
-                  Save Draft
+                  {isSavingDraft ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />}
+                  {isSavingDraft ? 'Saving...' : 'Save Draft'}
                 </button>
                 <button
                   type="button"
+                  disabled={isSubmittingReport || isSavingDraft}
                   onClick={handleOpenSubmitReview}
                   className="erp-btn-primary"
                 >
-                  <Send className="h-4 w-4" />
-                  Submit Final Daily Report
+                  {isSubmittingReport ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}
+                  {isSubmittingReport ? 'Submitting...' : 'Submit Final Daily Report'}
                 </button>
               </>
             )}
@@ -1375,18 +1391,18 @@ export function FeDailyEntry() {
       {/* Final Submission Confirmation & Review Modal */}
       <Modal
         open={reviewOpen}
-        onClose={() => setReviewOpen(false)}
+        onClose={isSubmittingReport ? undefined : () => setReviewOpen(false)}
         size="lg"
         title="Confirm Final Daily Report Submission"
         subtitle={`Please review totals for ${formatDate(selectedDate)} carefully before locking.`}
         footer={
           <>
-            <button type="button" onClick={() => setReviewOpen(false)} className="erp-btn-secondary">
+            <button type="button" disabled={isSubmittingReport} onClick={() => setReviewOpen(false)} className="erp-btn-secondary">
               Go Back &amp; Edit
             </button>
-            <button type="button" onClick={handleConfirmFinalSubmit} className="erp-btn-primary">
-              <Lock className="h-4 w-4" />
-              Confirm &amp; Lock Report
+            <button type="button" disabled={isSubmittingReport} onClick={handleConfirmFinalSubmit} className="erp-btn-primary">
+              {isSubmittingReport ? <Loader2 className="h-4 w-4 animate-spin" /> : <Lock className="h-4 w-4" />}
+              {isSubmittingReport ? 'Submitting & Locking...' : 'Confirm & Lock Report'}
             </button>
           </>
         }

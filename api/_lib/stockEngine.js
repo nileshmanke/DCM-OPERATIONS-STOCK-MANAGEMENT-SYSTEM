@@ -256,11 +256,66 @@ export async function rebuildAndPersistLedger() {
   }
   if (draftBulk.length > 0) await DailyDraft.bulkWrite(draftBulk);
 
-  // Replace stock_ledger atomically
-  await StockLedger.deleteMany({});
-  if (ledgerRows.length > 0) {
-    await StockLedger.insertMany(ledgerRows, { ordered: false });
+  // Replace stock_ledger via targeted diff (much faster than wiping whole collection!)
+  const existingKeys = new Set(ledgerRows.map((r) => r.key));
+  const ops = [];
+  if (existingKeys.size > 0) {
+    ops.push(StockLedger.deleteMany({ key: { $nin: [...existingKeys] } }));
+  } else {
+    ops.push(StockLedger.deleteMany({}));
   }
+  if (ledgerRows.length > 0) {
+    ops.push(
+      StockLedger.bulkWrite(
+        ledgerRows.map((r) => ({
+          replaceOne: { filter: { key: r.key }, replacement: r, upsert: true },
+        })),
+        { ordered: false }
+      )
+    );
+  }
+  await Promise.all(ops);
 
   return ledgerRows;
+}
+
+/**
+ * Fast targeted ledger rebuild ONLY for specific streamKeys (`dcmId|materialType|commodityId`).
+ * Used on draft saves, single submissions, unlocks, and single-entry corrections so other streams
+ * and DCMs are never touched or re-inserted!
+ */
+export async function rebuildStreamsLedger(streamKeys = []) {
+  const uniqueStreams = [...new Set(streamKeys.filter(Boolean))];
+  if (uniqueStreams.length === 0) return [];
+  const dcmIds = [...new Set(uniqueStreams.map((k) => k.split('|')[0]))];
+
+  const [dcms, submissions, drafts] = await Promise.all([
+    Dcm.find({ id: { $in: dcmIds } }).lean(),
+    DailySubmission.find({ 'entries.dcmId': { $in: dcmIds } }).lean(),
+    DailyDraft.find({ 'entries.dcmId': { $in: dcmIds } }).lean(),
+  ]);
+
+  const targetStreamSet = new Set(uniqueStreams);
+  const { ledgerRows } = computeLedgerFromMemory({ dcms, submissions, drafts });
+  const scopedRows = ledgerRows.filter((r) => targetStreamSet.has(r.streamKey));
+
+  const keptKeys = scopedRows.map((r) => r.key);
+  const ops = [
+    StockLedger.deleteMany({
+      streamKey: { $in: uniqueStreams },
+      ...(keptKeys.length ? { key: { $nin: keptKeys } } : {}),
+    }),
+  ];
+  if (scopedRows.length > 0) {
+    ops.push(
+      StockLedger.bulkWrite(
+        scopedRows.map((r) => ({
+          replaceOne: { filter: { key: r.key }, replacement: r, upsert: true },
+        })),
+        { ordered: false }
+      )
+    );
+  }
+  await Promise.all(ops);
+  return scopedRows;
 }

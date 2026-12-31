@@ -4,6 +4,7 @@ import {
   Download,
   FileSpreadsheet,
   HardDrive,
+  Loader2,
   RotateCcw,
   Upload,
 } from 'lucide-react';
@@ -36,6 +37,7 @@ export function ExportBackup() {
   const [materialType, setMaterialType] = useState('ALL');
 
   const [stats, setStats] = useState({ collections: [], totalDocs: 0 });
+  const [downloadingBackup, setDownloadingBackup] = useState(false);
   const restoreRef = useRef(null);
   const [pendingRestore, setPendingRestore] = useState(null);
   const [resetOpen, setResetOpen] = useState(false);
@@ -112,14 +114,20 @@ export function ExportBackup() {
   };
 
   const handleBackupDownload = async () => {
-    const res = await downloadBackupApi();
-    if (!res.ok) {
-      toast.error(res.error || 'Failed to export backup from MongoDB Atlas.');
-      return;
+    if (downloadingBackup) return;
+    setDownloadingBackup(true);
+    try {
+      const res = await downloadBackupApi();
+      if (!res.ok) {
+        toast.error(res.error || 'Failed to export backup from MongoDB Atlas.');
+        return;
+      }
+      const filename = `dcm-ops-atlas-backup-${getTodayISO()}.json`;
+      downloadFile(JSON.stringify(res, null, 2), filename, 'application/json');
+      toast.success(`Backup saved: ${filename}`);
+    } finally {
+      setDownloadingBackup(false);
     }
-    const filename = `dcm-ops-atlas-backup-${getTodayISO()}.json`;
-    downloadFile(JSON.stringify(res, null, 2), filename, 'application/json');
-    toast.success(`Backup saved: ${filename}`);
   };
 
   const handleRestoreFile = (e) => {
@@ -241,9 +249,9 @@ export function ExportBackup() {
           <input ref={restoreRef} type="file" accept=".json" onChange={handleRestoreFile} className="hidden" />
 
           <div className="flex flex-wrap gap-2.5">
-            <button type="button" onClick={handleBackupDownload} className="erp-btn-navy flex-1">
-              <Download className="h-4 w-4" />
-              Download Backup (.json)
+            <button type="button" disabled={downloadingBackup} onClick={handleBackupDownload} className="erp-btn-navy flex-1">
+              {downloadingBackup ? <Loader2 className="h-4 w-4 animate-spin" /> : <Download className="h-4 w-4" />}
+              {downloadingBackup ? 'Exporting...' : 'Download Backup (.json)'}
             </button>
             <button type="button" onClick={() => restoreRef.current?.click()} className="erp-btn-secondary flex-1">
               <Upload className="h-4 w-4 text-emerald-600" />

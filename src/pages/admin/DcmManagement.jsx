@@ -1,5 +1,5 @@
 import React, { useMemo, useRef, useState } from 'react';
-import { Edit2, Plus, Power, Trash2, Upload } from 'lucide-react';
+import { Edit2, Loader2, Plus, Power, Trash2, Upload } from 'lucide-react';
 import { toast } from 'sonner';
 import { ConfirmDialog } from '../../components/common/ConfirmDialog';
 import { ExportButtons } from '../../components/common/ExportButtons';
@@ -34,6 +34,7 @@ export function DcmManagement() {
   const [modalOpen, setModalOpen] = useState(false);
   const [editing, setEditing] = useState(null);
   const [deleteTarget, setDeleteTarget] = useState(null);
+  const [togglingId, setTogglingId] = useState(null);
 
   const fileRef = useRef(null);
   const [csvPreview, setCsvPreview] = useState(null);
@@ -154,15 +155,21 @@ export function DcmManagement() {
           </button>
           <button
             type="button"
+            disabled={togglingId === r.id}
             onClick={async () => {
-              const res = await toggleDcmStatus(r.id);
-              if (res.ok) toast.success(`${r.name} marked ${res.dcm?.status || (r.status === 'Active' ? 'Inactive' : 'Active')}.`);
-              else toast.error(res.error);
+              setTogglingId(r.id);
+              try {
+                const res = await toggleDcmStatus(r.id);
+                if (res.ok) toast.success(`${r.name} marked ${res.dcm?.status || (r.status === 'Active' ? 'Inactive' : 'Active')}.`);
+                else toast.error(res.error);
+              } finally {
+                setTogglingId(null);
+              }
             }}
-            className="rounded-lg p-1.5 text-slate-500 hover:bg-amber-50 hover:text-amber-700"
+            className="rounded-lg p-1.5 text-slate-500 hover:bg-amber-50 hover:text-amber-700 disabled:opacity-50"
             title={r.status === 'Active' ? 'Deactivate' : 'Activate'}
           >
-            <Power className="h-4 w-4" />
+            {togglingId === r.id ? <Loader2 className="h-4 w-4 animate-spin" /> : <Power className="h-4 w-4" />}
           </button>
           <button
             type="button"

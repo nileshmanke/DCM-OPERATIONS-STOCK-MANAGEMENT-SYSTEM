@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { History, KeyRound, Save, Settings as SettingsIcon } from 'lucide-react';
+import { History, KeyRound, Loader2, Save, Settings as SettingsIcon } from 'lucide-react';
 import { toast } from 'sonner';
 import { PageHeader } from '../../components/common/PageHeader';
 import { DataTable } from '../../components/tables/DataTable';
@@ -19,21 +19,30 @@ export function AdminSettings() {
   const [curPw, setCurPw] = useState('');
   const [newPw, setNewPw] = useState('');
   const [cfmPw, setCfmPw] = useState('');
+  const [savingSettings, setSavingSettings] = useState(false);
+  const [savingPwd, setSavingPwd] = useState(false);
 
   const handleSaveSettings = async (e) => {
     e.preventDefault();
-    const res = await updateSettings({
-      appName: appName.trim() || 'S4S DCM Operations & Stock Management',
-      organization: organization.trim() || 'Demo DCM Network',
-      allowNegativeStock,
-      autoSaveDelayMs: Math.max(250, Math.min(5000, Number(autoSaveDelayMs) || 600)),
-    });
-    if (res.ok) toast.success('Application settings saved.');
-    else toast.error(res.error || 'Failed to save settings.');
+    if (savingSettings) return;
+    setSavingSettings(true);
+    try {
+      const res = await updateSettings({
+        appName: appName.trim() || 'S4S DCM Operations & Stock Management',
+        organization: organization.trim() || 'Demo DCM Network',
+        allowNegativeStock,
+        autoSaveDelayMs: Math.max(250, Math.min(5000, Number(autoSaveDelayMs) || 600)),
+      });
+      if (res.ok) toast.success('Application settings saved.');
+      else toast.error(res.error || 'Failed to save settings.');
+    } finally {
+      setSavingSettings(false);
+    }
   };
 
   const handleChangePassword = async (e) => {
     e.preventDefault();
+    if (savingPwd) return;
     if (!curPw) {
       toast.error('Enter your current password.');
       return;
@@ -46,18 +55,23 @@ export function AdminSettings() {
       toast.error('Password confirmation does not match.');
       return;
     }
-    const res = await updateUserProfile(currentUser.id, {
-      currentPassword: curPw,
-      newPassword: newPw,
-    });
-    if (!res.ok) {
-      toast.error(res.error || 'Failed to update password.');
-      return;
+    setSavingPwd(true);
+    try {
+      const res = await updateUserProfile(currentUser.id, {
+        currentPassword: curPw,
+        newPassword: newPw,
+      });
+      if (!res.ok) {
+        toast.error(res.error || 'Failed to update password.');
+        return;
+      }
+      setCurPw('');
+      setNewPw('');
+      setCfmPw('');
+      toast.success('Administrator password updated.');
+    } finally {
+      setSavingPwd(false);
     }
-    setCurPw('');
-    setNewPw('');
-    setCfmPw('');
-    toast.success('Administrator password updated.');
   };
 
   const auditCols = [
@@ -109,9 +123,9 @@ export function AdminSettings() {
             </span>
           </label>
           <div className="flex justify-end">
-            <button type="submit" className="erp-btn-primary">
-              <Save className="h-4 w-4" />
-              Save Settings
+            <button type="submit" disabled={savingSettings} className="erp-btn-primary">
+              {savingSettings ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />}
+              {savingSettings ? 'Saving...' : 'Save Settings'}
             </button>
           </div>
         </form>
@@ -128,7 +142,10 @@ export function AdminSettings() {
               <input type="password" value={cfmPw} onChange={(e) => setCfmPw(e.target.value)} placeholder="Confirm new password" className="erp-input" />
             </div>
             <div className="flex justify-end">
-              <button type="submit" className="erp-btn-navy">Update Password</button>
+              <button type="submit" disabled={savingPwd} className="erp-btn-navy">
+                {savingPwd && <Loader2 className="h-4 w-4 animate-spin" />}
+                {savingPwd ? 'Updating...' : 'Update Password'}
+              </button>
             </div>
           </form>
 

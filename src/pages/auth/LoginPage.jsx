@@ -6,6 +6,7 @@ import {
   Building2,
   Eye,
   EyeOff,
+  Loader2,
   Lock,
   ShieldCheck,
   TrendingUp,
@@ -166,8 +167,9 @@ export function LoginPage() {
             <div className="mb-6 grid grid-cols-2 gap-1 rounded-full border border-white/80 bg-slate-900/[0.06] p-1 backdrop-blur-md">
               <button
                 type="button"
+                disabled={submitting}
                 onClick={() => handleTabSwitch('fe')}
-                className={`flex items-center justify-center gap-2 rounded-full py-2.5 text-xs font-bold transition-all duration-200 ${
+                className={`flex items-center justify-center gap-2 rounded-full py-2.5 text-xs font-bold transition-all duration-200 disabled:opacity-60 ${
                   roleTab === 'fe'
                     ? 'bg-white text-emerald-700 shadow-[0_4px_12px_-2px_rgba(15,23,42,0.12),inset_0_1px_0_rgba(255,255,255,1)]'
                     : 'text-slate-600 hover:text-slate-900'
@@ -178,8 +180,9 @@ export function LoginPage() {
               </button>
               <button
                 type="button"
+                disabled={submitting}
                 onClick={() => handleTabSwitch('admin')}
-                className={`flex items-center justify-center gap-2 rounded-full py-2.5 text-xs font-bold transition-all duration-200 ${
+                className={`flex items-center justify-center gap-2 rounded-full py-2.5 text-xs font-bold transition-all duration-200 disabled:opacity-60 ${
                   roleTab === 'admin'
                     ? 'bg-gradient-to-b from-slate-800 to-slate-950 text-white shadow-[0_6px_16px_-4px_rgba(15,23,42,0.35)]'
                     : 'text-slate-600 hover:text-slate-900'
@@ -205,6 +208,7 @@ export function LoginPage() {
                 <input
                   type="text"
                   autoComplete="username"
+                  disabled={submitting}
                   value={username}
                   onChange={(e) => setUsername(e.target.value)}
                   placeholder={roleTab === 'admin' ? 'e.g. admin' : 'e.g. fe1'}
@@ -220,6 +224,7 @@ export function LoginPage() {
                   <input
                     type={showPwd ? 'text' : 'password'}
                     autoComplete="current-password"
+                    disabled={submitting}
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
                     placeholder="Enter password"
@@ -227,8 +232,9 @@ export function LoginPage() {
                   />
                   <button
                     type="button"
+                    disabled={submitting}
                     onClick={() => setShowPwd((v) => !v)}
-                    className="absolute right-3.5 top-1/2 -translate-y-1/2 rounded-full p-1 text-slate-400 transition-colors hover:bg-white/60 hover:text-slate-700"
+                    className="absolute right-3.5 top-1/2 -translate-y-1/2 rounded-full p-1 text-slate-400 transition-colors hover:bg-white/60 hover:text-slate-700 disabled:opacity-50"
                     aria-label={showPwd ? 'Hide password' : 'Show password'}
                   >
                     {showPwd ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
@@ -243,10 +249,19 @@ export function LoginPage() {
                   roleTab === 'admin' ? 'erp-btn-navy' : 'erp-btn-primary'
                 }`}
               >
-                <span>
-                  {roleTab === 'admin' ? 'Sign in as Administrator' : 'Sign in as Field Executive'}
-                </span>
-                <ArrowRight className="h-4 w-4" />
+                {submitting ? (
+                  <>
+                    <Loader2 className="h-4 w-4 animate-spin" />
+                    <span>Signing in...</span>
+                  </>
+                ) : (
+                  <>
+                    <span>
+                      {roleTab === 'admin' ? 'Sign in as Administrator' : 'Sign in as Field Executive'}
+                    </span>
+                    <ArrowRight className="h-4 w-4" />
+                  </>
+                )}
               </button>
             </form>
 

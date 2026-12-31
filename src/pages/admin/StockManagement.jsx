@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { Edit3, History, Warehouse } from 'lucide-react';
+import { Edit3, History, Loader2, Warehouse } from 'lucide-react';
 import { toast } from 'sonner';
 import { Modal } from '../../components/common/Modal';
 import { PageHeader } from '../../components/common/PageHeader';
@@ -39,10 +39,12 @@ export function StockManagement() {
   const [initModal, setInitModal] = useState(null);
   const [initVal, setInitVal] = useState('');
   const [initReason, setInitReason] = useState('');
+  const [savingInit, setSavingInit] = useState(false);
 
   // Historical correction modal
   const [corrModal, setCorrModal] = useState(null);
   const [corrForm, setCorrForm] = useState({ inward: 0, processing: 0, wastage: 0, sfgDispatchKg: 0, sfgDispatchBags: 0, reason: '' });
+  const [savingCorr, setSavingCorr] = useState(false);
 
   const balances = useMemo(() => {
     return getLatestBalances({
@@ -99,39 +101,51 @@ export function StockManagement() {
 
   const handleSaveInitialBalance = async (e) => {
     e.preventDefault();
+    if (savingInit) return;
     if (!initReason.trim()) {
       toast.error('Please enter a reason for the audit log.');
       return;
     }
-    const res = await updateDcmInitialBalance(
-      initModal.dcmId,
-      initModal.materialType,
-      initModal.commodityId,
-      initVal,
-      initReason
-    );
-    if (!res.ok) {
-      toast.error(res.error || 'Failed to update initial balance.');
-      return;
+    setSavingInit(true);
+    try {
+      const res = await updateDcmInitialBalance(
+        initModal.dcmId,
+        initModal.materialType,
+        initModal.commodityId,
+        initVal,
+        initReason
+      );
+      if (!res.ok) {
+        toast.error(res.error || 'Failed to update initial balance.');
+        return;
+      }
+      toast.success(`Updated initial balance and recalculated all subsequent stock days.`);
+      setInitModal(null);
+    } finally {
+      setSavingInit(false);
     }
-    toast.success(`Updated initial balance and recalculated all subsequent stock days.`);
-    setInitModal(null);
   };
 
   const handleSaveHistoricalCorrection = async (e) => {
     e.preventDefault();
-    const res = await applyHistoricalCorrection({
-      submissionId: corrModal.submissionId,
-      entryId: corrModal.id,
-      updates: corrForm,
-      reason: corrForm.reason,
-    });
-    if (!res.ok) {
-      toast.error(res.error);
-      return;
+    if (savingCorr) return;
+    setSavingCorr(true);
+    try {
+      const res = await applyHistoricalCorrection({
+        submissionId: corrModal.submissionId,
+        entryId: corrModal.id,
+        updates: corrForm,
+        reason: corrForm.reason,
+      });
+      if (!res.ok) {
+        toast.error(res.error);
+        return;
+      }
+      toast.success('Historical correction applied. All downstream opening balances recalculated.');
+      setCorrModal(null);
+    } finally {
+      setSavingCorr(false);
     }
-    toast.success('Historical correction applied. All downstream opening balances recalculated.');
-    setCorrModal(null);
   };
 
   const balanceCols = [
@@ -319,8 +333,11 @@ export function StockManagement() {
         subtitle={initModal ? `${initModal.dcmName} · ${initModal.commodityName} (${initModal.materialType})` : ''}
         footer={
           <>
-            <button type="button" onClick={() => setInitModal(null)} className="erp-btn-secondary">Cancel</button>
-            <button type="submit" form="init-bal-form" className="erp-btn-primary">Save &amp; Recalculate</button>
+            <button type="button" disabled={savingInit} onClick={() => setInitModal(null)} className="erp-btn-secondary">Cancel</button>
+            <button type="submit" disabled={savingInit} form="init-bal-form" className="erp-btn-primary">
+              {savingInit && <Loader2 className="h-4 w-4 animate-spin" />}
+              {savingInit ? 'Recalculating...' : 'Save & Recalculate'}
+            </button>
           </>
         }
       >
@@ -347,8 +364,11 @@ export function StockManagement() {
         subtitle={corrModal ? `${corrModal.dcmName} · ${formatDate(corrModal.date)} · ${corrModal.commodityName} (${corrModal.materialType})` : ''}
         footer={
           <>
-            <button type="button" onClick={() => setCorrModal(null)} className="erp-btn-secondary">Cancel</button>
-            <button type="submit" form="corr-form" className="erp-btn-primary">Apply &amp; Recalculate Cascade</button>
+            <button type="button" disabled={savingCorr} onClick={() => setCorrModal(null)} className="erp-btn-secondary">Cancel</button>
+            <button type="submit" disabled={savingCorr} form="corr-form" className="erp-btn-primary">
+              {savingCorr && <Loader2 className="h-4 w-4 animate-spin" />}
+              {savingCorr ? 'Applying...' : 'Apply & Recalculate Cascade'}
+            </button>
           </>
         }
       >

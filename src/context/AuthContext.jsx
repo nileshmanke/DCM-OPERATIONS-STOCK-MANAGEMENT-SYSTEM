@@ -6,7 +6,9 @@ const AuthContext = createContext(null);
 export function AuthProvider({ children }) {
   const [currentUser, setCurrentUser] = useState(null);
   const [currentFe, setCurrentFe] = useState(null);
+  const [initialBootstrap, setInitialBootstrap] = useState(null);
   const [authLoading, setAuthLoading] = useState(true);
+  const [loggingOut, setLoggingOut] = useState(false);
   const [dbStatus, setDbStatus] = useState({
     checked: false,
     configured: false,
@@ -50,16 +52,35 @@ export function AuthProvider({ children }) {
     if (!res.ok) {
       return { ok: false, error: res.error || 'Login failed.' };
     }
+    // Pass pre-fetched bootstrap payload straight into AppDataContext (zero extra roundtrip!)
+    if (res.bootstrap) {
+      setInitialBootstrap(res.bootstrap);
+    }
     setCurrentUser(res.user);
     setCurrentFe(res.fe || null);
     return { ok: true, user: res.user, fe: res.fe };
   }, []);
 
-  const logout = useCallback(async () => {
-    await logoutApi();
-    setCurrentUser(null);
-    setCurrentFe(null);
+  const consumeInitialBootstrap = useCallback(() => {
+    setInitialBootstrap(null);
   }, []);
+
+  const logout = useCallback(async () => {
+    if (loggingOut) return;
+    setLoggingOut(true);
+    // Fire cookie clear request cleanly while ensuring crisp transition (max ~600ms wait)
+    try {
+      await Promise.race([
+        logoutApi(),
+        new Promise((resolve) => setTimeout(resolve, 600)),
+      ]);
+    } finally {
+      setInitialBootstrap(null);
+      setCurrentUser(null);
+      setCurrentFe(null);
+      setLoggingOut(false);
+    }
+  }, [loggingOut]);
 
   const syncCurrentUser = useCallback((updatedUser) => {
     if (updatedUser) setCurrentUser(updatedUser);
@@ -69,7 +90,10 @@ export function AuthProvider({ children }) {
     () => ({
       currentUser,
       currentFe,
+      initialBootstrap,
+      consumeInitialBootstrap,
       authLoading,
+      loggingOut,
       dbStatus,
       isAuthenticated: Boolean(currentUser),
       isAdmin: currentUser?.role === 'admin',
@@ -79,7 +103,19 @@ export function AuthProvider({ children }) {
       syncCurrentUser,
       recheckConnection,
     }),
-    [currentUser, currentFe, authLoading, dbStatus, login, logout, syncCurrentUser, recheckConnection]
+    [
+      currentUser,
+      currentFe,
+      initialBootstrap,
+      consumeInitialBootstrap,
+      authLoading,
+      loggingOut,
+      dbStatus,
+      login,
+      logout,
+      syncCurrentUser,
+      recheckConnection,
+    ]
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

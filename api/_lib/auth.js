@@ -73,15 +73,23 @@ export function sanitizeUser(u) {
   return obj;
 }
 
-export async function getAuthenticatedUser(req) {
+export function getTokenPayload(req) {
   const cookies = parseCookies(req);
   const authHeader = req.headers?.authorization || '';
   const bearer = authHeader.startsWith('Bearer ') ? authHeader.slice(7).trim() : '';
   const token = bearer || cookies[AUTH_COOKIE];
   if (!token) return null;
-
   try {
-    const payload = jwt.verify(token, getJwtSecret());
+    return jwt.verify(token, getJwtSecret());
+  } catch {
+    return null;
+  }
+}
+
+export async function getAuthenticatedUser(req) {
+  const payload = getTokenPayload(req);
+  if (!payload?.sub) return null;
+  try {
     const user = await User.findOne({ id: payload.sub }).lean();
     if (!user || user.status !== 'Active') return null;
     return sanitizeUser(user);

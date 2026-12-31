@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { Edit2, Plus, Power, Trash2 } from 'lucide-react';
+import { Edit2, Loader2, Plus, Power, Trash2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { ConfirmDialog } from '../../components/common/ConfirmDialog';
 import { Modal } from '../../components/common/Modal';
@@ -19,6 +19,8 @@ export function FcManagement() {
   const [form, setForm] = useState({ name: '', cluster: '', phone: '', email: '', status: 'Active' });
   const [errors, setErrors] = useState({});
   const [deleteTarget, setDeleteTarget] = useState(null);
+  const [saving, setSaving] = useState(false);
+  const [togglingId, setTogglingId] = useState(null);
 
   const rows = useMemo(
     () =>
@@ -52,21 +54,27 @@ export function FcManagement() {
 
   const handleSave = async (e) => {
     e.preventDefault();
+    if (saving) return;
     const res = validateFcForm(form, fcs, editing?.id || null);
     if (!res.valid) {
       setErrors(res.errors);
       return;
     }
-    if (editing) {
-      const out = await updateFc(editing.id, form);
-      if (!out.ok) { toast.error(out.error); return; }
-      toast.success(`Updated FC "${form.name}".`);
-    } else {
-      const out = await addFc(form);
-      if (!out.ok) { toast.error(out.error); return; }
-      toast.success(`Added FC "${form.name}".`);
+    setSaving(true);
+    try {
+      if (editing) {
+        const out = await updateFc(editing.id, form);
+        if (!out.ok) { toast.error(out.error); return; }
+        toast.success(`Updated FC "${form.name}".`);
+      } else {
+        const out = await addFc(form);
+        if (!out.ok) { toast.error(out.error); return; }
+        toast.success(`Added FC "${form.name}".`);
+      }
+      setModalOpen(false);
+    } finally {
+      setSaving(false);
     }
-    setModalOpen(false);
   };
 
   const columns = [
@@ -90,15 +98,21 @@ export function FcManagement() {
           </button>
           <button
             type="button"
+            disabled={togglingId === r.id}
             onClick={async () => {
-              const out = await toggleFcStatus(r.id);
-              if (!out.ok) toast.error(out.error);
-              else toast.success(`${r.name} marked ${r.status === 'Active' ? 'Inactive' : 'Active'}.`);
+              setTogglingId(r.id);
+              try {
+                const out = await toggleFcStatus(r.id);
+                if (!out.ok) toast.error(out.error);
+                else toast.success(`${r.name} marked ${r.status === 'Active' ? 'Inactive' : 'Active'}.`);
+              } finally {
+                setTogglingId(null);
+              }
             }}
-            className="rounded-lg p-1.5 text-slate-500 hover:bg-amber-50 hover:text-amber-700"
+            className="rounded-lg p-1.5 text-slate-500 hover:bg-amber-50 hover:text-amber-700 disabled:opacity-50"
             title="Toggle Status"
           >
-            <Power className="h-4 w-4" />
+            {togglingId === r.id ? <Loader2 className="h-4 w-4 animate-spin" /> : <Power className="h-4 w-4" />}
           </button>
           <button type="button" onClick={() => setDeleteTarget(r)} className="rounded-lg p-1.5 text-slate-500 hover:bg-rose-50 hover:text-rose-600" title="Delete FC">
             <Trash2 className="h-4 w-4" />
@@ -129,9 +143,10 @@ export function FcManagement() {
         title={editing ? `Edit FC (${editing.id})` : 'Add New Field Coordinator'}
         footer={
           <>
-            <button type="button" onClick={() => setModalOpen(false)} className="erp-btn-secondary">Cancel</button>
-            <button type="submit" form="fc-form" className="erp-btn-primary">
-              {editing ? 'Save Changes' : 'Create FC'}
+            <button type="button" disabled={saving} onClick={() => setModalOpen(false)} className="erp-btn-secondary">Cancel</button>
+            <button type="submit" disabled={saving} form="fc-form" className="erp-btn-primary">
+              {saving && <Loader2 className="h-4 w-4 animate-spin" />}
+              {saving ? 'Saving...' : editing ? 'Save Changes' : 'Create FC'}
             </button>
           </>
         }

@@ -9,6 +9,7 @@ import {
   FileBarChart2,
   FileSpreadsheet,
   LayoutDashboard,
+  Loader2,
   LogOut,
   Package,
   Settings,
@@ -74,11 +75,12 @@ const FE_NAV = [
 ];
 
 export function Sidebar({ mobileOpen, onCloseMobile }) {
-  const { currentUser, isAdmin, logout } = useAuth();
+  const { currentUser, isAdmin, logout, loggingOut } = useAuth();
   const navigate = useNavigate();
   const groups = isAdmin ? ADMIN_NAV : FE_NAV;
 
   const handleLogout = async () => {
+    if (loggingOut) return;
     await logout();
     navigate('/login');
   };
@@ -166,11 +168,21 @@ export function Sidebar({ mobileOpen, onCloseMobile }) {
           </div>
           <button
             type="button"
+            disabled={loggingOut}
             onClick={handleLogout}
-            className="flex w-full items-center justify-center gap-2 rounded-full border border-white/80 bg-white/50 px-3 py-2 text-xs font-semibold text-slate-700 transition-all hover:border-rose-200 hover:bg-rose-500/15 hover:text-rose-700 active:scale-[0.97]"
+            className="flex w-full items-center justify-center gap-2 rounded-full border border-white/80 bg-white/50 px-3 py-2 text-xs font-semibold text-slate-700 transition-all hover:border-rose-200 hover:bg-rose-500/15 hover:text-rose-700 active:scale-[0.97] disabled:cursor-not-allowed disabled:opacity-60"
           >
-            <LogOut className="h-3.5 w-3.5" />
-            Logout
+            {loggingOut ? (
+              <>
+                <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                Logging out...
+              </>
+            ) : (
+              <>
+                <LogOut className="h-3.5 w-3.5" />
+                Logout
+              </>
+            )}
           </button>
         </div>
       </aside>

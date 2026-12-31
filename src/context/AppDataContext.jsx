@@ -19,7 +19,7 @@ const DEFAULT_SETTINGS = {
 };
 
 export function AppDataProvider({ children }) {
-  const { currentUser, syncCurrentUser, logout } = useAuth();
+  const { currentUser, initialBootstrap, consumeInitialBootstrap, syncCurrentUser, logout } = useAuth();
 
   const [loading, setLoading] = useState(false);
   const [users, setUsers] = useState([]);
@@ -32,6 +32,19 @@ export function AppDataProvider({ children }) {
   const [dailySubmissions, setDailySubmissions] = useState([]);
   const [auditLogs, setAuditLogs] = useState([]);
   const [settings, setSettings] = useState(DEFAULT_SETTINGS);
+
+  const applyBootstrap = useCallback((res) => {
+    setUsers(res.users || []);
+    setFcs(res.fcs || []);
+    setFes(res.fes || []);
+    setDcms(res.dcms || []);
+    setRmCommodities(res.rmCommodities || []);
+    setSfgCommodities(res.sfgCommodities || []);
+    setDailyDrafts(res.dailyDrafts || []);
+    setDailySubmissions(res.dailySubmissions || []);
+    setAuditLogs(res.auditLogs || []);
+    setSettings({ ...DEFAULT_SETTINGS, ...(res.settings || {}) });
+  }, []);
 
   const clearData = useCallback(() => {
     setUsers([]);
@@ -54,29 +67,26 @@ export function AppDataProvider({ children }) {
       if (!silent) setLoading(false);
       return res;
     }
-    setUsers(res.users || []);
-    setFcs(res.fcs || []);
-    setFes(res.fes || []);
-    setDcms(res.dcms || []);
-    setRmCommodities(res.rmCommodities || []);
-    setSfgCommodities(res.sfgCommodities || []);
-    setDailyDrafts(res.dailyDrafts || []);
-    setDailySubmissions(res.dailySubmissions || []);
-    setAuditLogs(res.auditLogs || []);
-    setSettings({ ...DEFAULT_SETTINGS, ...(res.settings || {}) });
+    applyBootstrap(res);
     if (!silent) setLoading(false);
     return res;
-  }, []);
+  }, [applyBootstrap]);
 
   useEffect(() => {
     if (currentUser?.id) {
-      refreshData();
+      // Reuse bootstrap returned directly by POST /api/auth/login -> ZERO redundant fetch!
+      if (initialBootstrap) {
+        applyBootstrap(initialBootstrap);
+        consumeInitialBootstrap();
+      } else {
+        refreshData();
+      }
     } else {
       clearData();
     }
-  }, [currentUser?.id, refreshData, clearData]);
+  }, [currentUser?.id, initialBootstrap, applyBootstrap, consumeInitialBootstrap, refreshData, clearData]);
 
-  // Derived deterministic ledger index for instant UI preview (matches backend stockEngine 1:1!)
+  // Derived deterministic ledger index (always instant in memory, matches backend stockEngine 1:1!)
   const ledgerState = useMemo(
     () =>
       recalculateStockLedger({
@@ -112,119 +122,112 @@ export function AppDataProvider({ children }) {
   const rmMap = useMemo(() => new Map(rmCommodities.map((c) => [c.id, c])), [rmCommodities]);
   const sfgMap = useMemo(() => new Map(sfgCommodities.map((c) => [c.id, c])), [sfgCommodities]);
 
+  const prependAudit = useCallback((log) => {
+    if (log) setAuditLogs((prev) => [log, ...prev].slice(0, 300));
+  }, []);
+
   // ---------------- PROFILE ----------------
   const updateUserProfile = useCallback(
     async (_userId, updates) => {
       const res = await apiRequest('/profile', { method: 'PATCH', body: updates });
       if (!res.ok) return res;
-      if (res.user) syncCurrentUser(res.user);
-      await refreshData({ silent: true });
+      if (res.user) {
+        syncCurrentUser(res.user);
+        setUsers((prev) => prev.map((u) => (u.id === res.user.id ? res.user : u)));
+        if (res.user.feId) {
+          setFes((prev) =>
+            prev.map((f) =>
+              f.id === res.user.feId
+                ? { ...f, name: res.user.fullName, email: res.user.email, phone: res.user.phone }
+                : f
+            )
+          );
+        }
+      }
       return res;
     },
-    [refreshData, syncCurrentUser]
+    [syncCurrentUser]
   );
 
-  // ---------------- FCS ----------------
-  const addFc = useCallback(
-    async (form) => {
-      const res = await apiRequest('/fcs', { method: 'POST', body: form });
-      if (res.ok) await refreshData({ silent: true });
-      return res;
-    },
-    [refreshData]
-  );
+  // ---------------- FCS (instant state patches!) ----------------
+  const addFc = useCallback(async (form) => {
+    const res = await apiRequest('/fcs', { method: 'POST', body: form });
+    if (res.ok && res.fc) setFcs((prev) => [...prev, res.fc]);
+    return res;
+  }, []);
 
-  const updateFc = useCallback(
-    async (fcId, form) => {
-      const res = await apiRequest(`/fcs/${encodeURIComponent(fcId)}`, { method: 'PUT', body: form });
-      if (res.ok) await refreshData({ silent: true });
-      return res;
-    },
-    [refreshData]
-  );
+  const updateFc = useCallback(async (fcId, form) => {
+    const res = await apiRequest(`/fcs/${encodeURIComponent(fcId)}`, { method: 'PUT', body: form });
+    if (res.ok && res.fc) setFcs((prev) => prev.map((f) => (f.id === fcId ? res.fc : f)));
+    return res;
+  }, []);
 
-  const toggleFcStatus = useCallback(
-    async (fcId) => {
-      const res = await apiRequest(`/fcs/${encodeURIComponent(fcId)}/toggle`, { method: 'PATCH' });
-      if (res.ok) await refreshData({ silent: true });
-      return res;
-    },
-    [refreshData]
-  );
+  const toggleFcStatus = useCallback(async (fcId) => {
+    const res = await apiRequest(`/fcs/${encodeURIComponent(fcId)}/toggle`, { method: 'PATCH' });
+    if (res.ok && res.fc) setFcs((prev) => prev.map((f) => (f.id === fcId ? res.fc : f)));
+    return res;
+  }, []);
 
-  const deleteFc = useCallback(
-    async (fcId) => {
-      const res = await apiRequest(`/fcs/${encodeURIComponent(fcId)}`, { method: 'DELETE' });
-      if (res.ok) await refreshData({ silent: true });
-      return res;
-    },
-    [refreshData]
-  );
+  const deleteFc = useCallback(async (fcId) => {
+    const res = await apiRequest(`/fcs/${encodeURIComponent(fcId)}`, { method: 'DELETE' });
+    if (res.ok) setFcs((prev) => prev.filter((f) => f.id !== fcId));
+    return res;
+  }, []);
 
-  // ---------------- FES ----------------
-  const addFe = useCallback(
-    async (form) => {
-      const res = await apiRequest('/fes', { method: 'POST', body: form });
-      if (res.ok) await refreshData({ silent: true });
-      return res;
-    },
-    [refreshData]
-  );
+  // ---------------- FES (instant state patches!) ----------------
+  const addFe = useCallback(async (form) => {
+    const res = await apiRequest('/fes', { method: 'POST', body: form });
+    if (res.ok && res.fe) {
+      setFes((prev) => [...prev, res.fe]);
+      if (res.user) setUsers((prev) => [...prev, res.user]);
+    }
+    return res;
+  }, []);
 
-  const updateFe = useCallback(
-    async (feId, form) => {
-      const res = await apiRequest(`/fes/${encodeURIComponent(feId)}`, { method: 'PUT', body: form });
-      if (res.ok) await refreshData({ silent: true });
-      return res;
-    },
-    [refreshData]
-  );
+  const updateFe = useCallback(async (feId, form) => {
+    const res = await apiRequest(`/fes/${encodeURIComponent(feId)}`, { method: 'PUT', body: form });
+    if (res.ok && res.fe) {
+      setFes((prev) => prev.map((f) => (f.id === feId ? res.fe : f)));
+      if (res.user) setUsers((prev) => prev.map((u) => (u.id === res.user.id ? res.user : u)));
+    }
+    return res;
+  }, []);
 
-  const toggleFeStatus = useCallback(
-    async (feId) => {
-      const res = await apiRequest(`/fes/${encodeURIComponent(feId)}/toggle`, { method: 'PATCH' });
-      if (res.ok) await refreshData({ silent: true });
-      return res;
-    },
-    [refreshData]
-  );
+  const toggleFeStatus = useCallback(async (feId) => {
+    const res = await apiRequest(`/fes/${encodeURIComponent(feId)}/toggle`, { method: 'PATCH' });
+    if (res.ok && res.fe) {
+      setFes((prev) => prev.map((f) => (f.id === feId ? res.fe : f)));
+      setUsers((prev) =>
+        prev.map((u) => (u.id === res.fe.userId ? { ...u, status: res.fe.status } : u))
+      );
+    }
+    return res;
+  }, []);
 
-  // ---------------- DCMS (Admin AND FE can add!) ----------------
-  const addDcm = useCallback(
-    async (form) => {
-      const res = await apiRequest('/dcms', { method: 'POST', body: form });
-      if (res.ok) await refreshData({ silent: true });
-      return res;
-    },
-    [refreshData]
-  );
+  // ---------------- DCMS (instant state patches!) ----------------
+  const addDcm = useCallback(async (form) => {
+    const res = await apiRequest('/dcms', { method: 'POST', body: form });
+    if (res.ok && res.dcm) setDcms((prev) => [...prev, res.dcm]);
+    return res;
+  }, []);
 
-  const updateDcm = useCallback(
-    async (dcmId, form) => {
-      const res = await apiRequest(`/dcms/${encodeURIComponent(dcmId)}`, { method: 'PUT', body: form });
-      if (res.ok) await refreshData({ silent: true });
-      return res;
-    },
-    [refreshData]
-  );
+  const updateDcm = useCallback(async (dcmId, form) => {
+    const res = await apiRequest(`/dcms/${encodeURIComponent(dcmId)}`, { method: 'PUT', body: form });
+    if (res.ok && res.dcm) setDcms((prev) => prev.map((d) => (d.id === dcmId ? res.dcm : d)));
+    return res;
+  }, []);
 
-  const toggleDcmStatus = useCallback(
-    async (dcmId) => {
-      const res = await apiRequest(`/dcms/${encodeURIComponent(dcmId)}/toggle`, { method: 'PATCH' });
-      if (res.ok) await refreshData({ silent: true });
-      return res;
-    },
-    [refreshData]
-  );
+  const toggleDcmStatus = useCallback(async (dcmId) => {
+    const res = await apiRequest(`/dcms/${encodeURIComponent(dcmId)}/toggle`, { method: 'PATCH' });
+    if (res.ok && res.dcm) setDcms((prev) => prev.map((d) => (d.id === dcmId ? res.dcm : d)));
+    return res;
+  }, []);
 
-  const deleteDcm = useCallback(
-    async (dcmId) => {
-      const res = await apiRequest(`/dcms/${encodeURIComponent(dcmId)}`, { method: 'DELETE' });
-      if (res.ok) await refreshData({ silent: true });
-      return res;
-    },
-    [refreshData]
-  );
+  const deleteDcm = useCallback(async (dcmId) => {
+    const res = await apiRequest(`/dcms/${encodeURIComponent(dcmId)}`, { method: 'DELETE' });
+    if (res.ok) setDcms((prev) => prev.filter((d) => d.id !== dcmId));
+    return res;
+  }, []);
 
   const updateDcmInitialBalance = useCallback(
     async (dcmId, materialType, commodityId, value, reason) => {
@@ -232,10 +235,12 @@ export function AppDataProvider({ children }) {
         method: 'PUT',
         body: { materialType, commodityId, value, reason },
       });
-      if (res.ok) await refreshData({ silent: true });
+      if (res.ok && res.dcm) {
+        setDcms((prev) => prev.map((d) => (d.id === dcmId ? res.dcm : d)));
+      }
       return res;
     },
-    [refreshData]
+    []
   );
 
   const importDcmsFromCsvRows = useCallback(
@@ -247,40 +252,43 @@ export function AppDataProvider({ children }) {
     [refreshData]
   );
 
-  // ---------------- COMMODITIES ----------------
-  const addCommodity = useCallback(
-    async (category, form) => {
-      const res = await apiRequest(`/commodities/${category}`, { method: 'POST', body: form });
-      if (res.ok) await refreshData({ silent: true });
-      return res;
-    },
-    [refreshData]
-  );
+  // ---------------- COMMODITIES (instant state patches!) ----------------
+  const addCommodity = useCallback(async (category, form) => {
+    const res = await apiRequest(`/commodities/${category}`, { method: 'POST', body: form });
+    if (res.ok && res.commodity) {
+      if (category === 'SFG') setSfgCommodities((prev) => [...prev, res.commodity]);
+      else setRmCommodities((prev) => [...prev, res.commodity]);
+    }
+    return res;
+  }, []);
 
-  const updateCommodity = useCallback(
-    async (category, id, form) => {
-      const res = await apiRequest(`/commodities/${category}/${encodeURIComponent(id)}`, {
-        method: 'PUT',
-        body: form,
-      });
-      if (res.ok) await refreshData({ silent: true });
-      return res;
-    },
-    [refreshData]
-  );
+  const updateCommodity = useCallback(async (category, id, form) => {
+    const res = await apiRequest(`/commodities/${category}/${encodeURIComponent(id)}`, {
+      method: 'PUT',
+      body: form,
+    });
+    if (res.ok && res.commodity) {
+      if (category === 'SFG') {
+        setSfgCommodities((prev) => prev.map((c) => (c.id === id ? res.commodity : c)));
+      } else {
+        setRmCommodities((prev) => prev.map((c) => (c.id === id ? res.commodity : c)));
+      }
+    }
+    return res;
+  }, []);
 
-  const deleteCommodity = useCallback(
-    async (category, id) => {
-      const res = await apiRequest(`/commodities/${category}/${encodeURIComponent(id)}`, {
-        method: 'DELETE',
-      });
-      if (res.ok) await refreshData({ silent: true });
-      return res;
-    },
-    [refreshData]
-  );
+  const deleteCommodity = useCallback(async (category, id) => {
+    const res = await apiRequest(`/commodities/${category}/${encodeURIComponent(id)}`, {
+      method: 'DELETE',
+    });
+    if (res.ok) {
+      if (category === 'SFG') setSfgCommodities((prev) => prev.filter((c) => c.id !== id));
+      else setRmCommodities((prev) => prev.filter((c) => c.id !== id));
+    }
+    return res;
+  }, []);
 
-  // ---------------- DRAFTS & SUBMISSIONS ----------------
+  // ---------------- DRAFTS & SUBMISSIONS (instant state patches!) ----------------
   const saveFeDraft = useCallback(async ({ feId, date, entries, notes = '' }) => {
     const res = await apiRequest('/drafts', {
       method: 'PUT',
@@ -304,10 +312,23 @@ export function AppDataProvider({ children }) {
         method: 'POST',
         body: { feId, date, entries, notes },
       });
-      if (res.ok) await refreshData({ silent: true });
+      if (res.ok && res.submission) {
+        setDailySubmissions((prev) => {
+          const exists = prev.some((s) => s.id === res.submission.id || (s.feId === feId && s.date === date));
+          return exists
+            ? prev.map((s) =>
+                s.id === res.submission.id || (s.feId === feId && s.date === date)
+                  ? res.submission
+                  : s
+              )
+            : [...prev, res.submission];
+        });
+        setDailyDrafts((prev) => prev.filter((d) => !(d.feId === feId && d.date === date)));
+        prependAudit(res.auditLog);
+      }
       return res;
     },
-    [refreshData]
+    [prependAudit]
   );
 
   const unlockSubmission = useCallback(
@@ -316,10 +337,25 @@ export function AppDataProvider({ children }) {
         method: 'POST',
         body: { reason },
       });
-      if (res.ok) await refreshData({ silent: true });
+      if (res.ok && res.submission) {
+        setDailySubmissions((prev) =>
+          prev.map((s) => (s.id === submissionId ? res.submission : s))
+        );
+        if (res.draft) {
+          setDailyDrafts((prev) => {
+            const exists = prev.some((d) => d.feId === res.draft.feId && d.date === res.draft.date);
+            return exists
+              ? prev.map((d) =>
+                  d.feId === res.draft.feId && d.date === res.draft.date ? res.draft : d
+                )
+              : [...prev, res.draft];
+          });
+        }
+        prependAudit(res.auditLog);
+      }
       return res;
     },
-    [refreshData]
+    [prependAudit]
   );
 
   const applyHistoricalCorrection = useCallback(
@@ -335,14 +371,11 @@ export function AppDataProvider({ children }) {
   );
 
   // ---------------- SETTINGS / BACKUP / RESET ----------------
-  const updateSettings = useCallback(
-    async (updates) => {
-      const res = await apiRequest('/settings', { method: 'PUT', body: updates });
-      if (res.ok && res.settings) setSettings({ ...DEFAULT_SETTINGS, ...res.settings });
-      return res;
-    },
-    []
-  );
+  const updateSettings = useCallback(async (updates) => {
+    const res = await apiRequest('/settings', { method: 'PUT', body: updates });
+    if (res.ok && res.settings) setSettings({ ...DEFAULT_SETTINGS, ...res.settings });
+    return res;
+  }, []);
 
   const restoreFromBackupData = useCallback(
     async (data) => {

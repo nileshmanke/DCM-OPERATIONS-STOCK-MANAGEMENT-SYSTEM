@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { Edit2, Plus, Power } from 'lucide-react';
+import { Edit2, Loader2, Plus, Power } from 'lucide-react';
 import { toast } from 'sonner';
 import { Modal } from '../../components/common/Modal';
 import { PageHeader } from '../../components/common/PageHeader';
@@ -25,6 +25,8 @@ export function FeManagement() {
     status: 'Active',
   });
   const [errors, setErrors] = useState({});
+  const [saving, setSaving] = useState(false);
+  const [togglingId, setTogglingId] = useState(null);
 
   const rows = useMemo(() => {
     return fes.map((fe) => ({
@@ -69,21 +71,27 @@ export function FeManagement() {
 
   const handleSave = async (e) => {
     e.preventDefault();
+    if (saving) return;
     const res = validateFeForm(form, users, fes, editing?.id || null);
     if (!res.valid) {
       setErrors(res.errors);
       return;
     }
-    if (editing) {
-      const out = await updateFe(editing.id, form);
-      if (!out.ok) { toast.error(out.error); return; }
-      toast.success(`Updated FE account "${form.name}".`);
-    } else {
-      const out = await addFe(form);
-      if (!out.ok) { toast.error(out.error); return; }
-      toast.success(`Created FE account "${form.username}" (${form.name}).`);
+    setSaving(true);
+    try {
+      if (editing) {
+        const out = await updateFe(editing.id, form);
+        if (!out.ok) { toast.error(out.error); return; }
+        toast.success(`Updated FE account "${form.name}".`);
+      } else {
+        const out = await addFe(form);
+        if (!out.ok) { toast.error(out.error); return; }
+        toast.success(`Created FE account "${form.username}" (${form.name}).`);
+      }
+      setModalOpen(false);
+    } finally {
+      setSaving(false);
     }
-    setModalOpen(false);
   };
 
   const columns = [
@@ -121,15 +129,21 @@ export function FeManagement() {
           </button>
           <button
             type="button"
+            disabled={togglingId === r.id}
             onClick={async () => {
-              const out = await toggleFeStatus(r.id);
-              if (!out.ok) toast.error(out.error);
-              else toast.success(`${r.name} account ${r.status === 'Active' ? 'deactivated' : 'activated'}.`);
+              setTogglingId(r.id);
+              try {
+                const out = await toggleFeStatus(r.id);
+                if (!out.ok) toast.error(out.error);
+                else toast.success(`${r.name} account ${r.status === 'Active' ? 'deactivated' : 'activated'}.`);
+              } finally {
+                setTogglingId(null);
+              }
             }}
-            className="rounded-lg p-1.5 text-slate-500 hover:bg-amber-50 hover:text-amber-700"
+            className="rounded-lg p-1.5 text-slate-500 hover:bg-amber-50 hover:text-amber-700 disabled:opacity-50"
             title={r.status === 'Active' ? 'Deactivate Account' : 'Activate Account'}
           >
-            <Power className="h-4 w-4" />
+            {togglingId === r.id ? <Loader2 className="h-4 w-4 animate-spin" /> : <Power className="h-4 w-4" />}
           </button>
         </div>
       ),
@@ -158,9 +172,10 @@ export function FeManagement() {
         subtitle="Passwords are hashed with bcrypt and stored securely in MongoDB Atlas."
         footer={
           <>
-            <button type="button" onClick={() => setModalOpen(false)} className="erp-btn-secondary">Cancel</button>
-            <button type="submit" form="fe-form" className="erp-btn-primary">
-              {editing ? 'Save Changes' : 'Create Account'}
+            <button type="button" disabled={saving} onClick={() => setModalOpen(false)} className="erp-btn-secondary">Cancel</button>
+            <button type="submit" disabled={saving} form="fe-form" className="erp-btn-primary">
+              {saving && <Loader2 className="h-4 w-4 animate-spin" />}
+              {saving ? 'Saving...' : editing ? 'Save Changes' : 'Create Account'}
             </button>
           </>
         }

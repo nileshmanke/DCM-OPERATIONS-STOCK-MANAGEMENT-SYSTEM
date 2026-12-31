@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Building2 } from 'lucide-react';
+import { Building2, Loader2 } from 'lucide-react';
 import { Modal } from '../common/Modal';
 import { validateDcmForm } from '../../utils/validators';
 
@@ -124,7 +124,7 @@ export function AddDcmModal({
             Cancel
           </button>
           <button type="submit" form="shared-dcm-form" className="erp-btn-primary" disabled={saving}>
-            <Building2 className="h-4 w-4" />
+            {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : <Building2 className="h-4 w-4" />}
             {saving ? 'Saving...' : editing ? 'Save Changes' : 'Add DCM'}
           </button>
         </>

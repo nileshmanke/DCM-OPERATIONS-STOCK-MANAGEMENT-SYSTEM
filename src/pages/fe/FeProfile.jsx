@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Building2, KeyRound, Mail, Phone, Save, ShieldCheck, UserCircle2 } from 'lucide-react';
+import { Building2, KeyRound, Loader2, Mail, Phone, Save, ShieldCheck, UserCircle2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { PageHeader } from '../../components/common/PageHeader';
 import { StatusBadge } from '../../components/common/StatusBadge';
@@ -17,23 +17,32 @@ export function FeProfile() {
   const [currentPassword, setCurrentPassword] = useState('');
   const [newPassword, setNewPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
+  const [savingProfile, setSavingProfile] = useState(false);
+  const [savingPwd, setSavingPwd] = useState(false);
 
   const assignedCount = dcms.filter((d) => d.feId === currentFe?.id && d.status === 'Active').length;
   const fcName = currentFe?.fcId ? fcMap.get(currentFe.fcId)?.name : '—';
 
   const handleSaveProfile = async (e) => {
     e.preventDefault();
+    if (savingProfile) return;
     if (!fullName.trim()) {
       toast.error('Full name cannot be empty.');
       return;
     }
-    const res = await updateUserProfile(currentUser.id, { fullName, email, phone });
-    if (res.ok) toast.success('Profile details updated.');
-    else toast.error(res.error || 'Failed to update profile.');
+    setSavingProfile(true);
+    try {
+      const res = await updateUserProfile(currentUser.id, { fullName, email, phone });
+      if (res.ok) toast.success('Profile details updated.');
+      else toast.error(res.error || 'Failed to update profile.');
+    } finally {
+      setSavingProfile(false);
+    }
   };
 
   const handleChangePassword = async (e) => {
     e.preventDefault();
+    if (savingPwd) return;
     if (!currentPassword) {
       toast.error('Enter your current password.');
       return;
@@ -46,18 +55,23 @@ export function FeProfile() {
       toast.error('New password and confirmation do not match.');
       return;
     }
-    const res = await updateUserProfile(currentUser.id, {
-      currentPassword,
-      newPassword,
-    });
-    if (!res.ok) {
-      toast.error(res.error || 'Unable to update password.');
-      return;
+    setSavingPwd(true);
+    try {
+      const res = await updateUserProfile(currentUser.id, {
+        currentPassword,
+        newPassword,
+      });
+      if (!res.ok) {
+        toast.error(res.error || 'Unable to update password.');
+        return;
+      }
+      setCurrentPassword('');
+      setNewPassword('');
+      setConfirmPassword('');
+      toast.success('Password updated successfully.');
+    } finally {
+      setSavingPwd(false);
     }
-    setCurrentPassword('');
-    setNewPassword('');
-    setConfirmPassword('');
-    toast.success('Password updated successfully.');
   };
 
   return (
@@ -125,9 +139,9 @@ export function FeProfile() {
               </div>
             </div>
             <div className="mt-5 flex justify-end">
-              <button type="submit" className="erp-btn-primary">
-                <Save className="h-4 w-4" />
-                Save Details
+              <button type="submit" disabled={savingProfile} className="erp-btn-primary">
+                {savingProfile ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />}
+                {savingProfile ? 'Saving...' : 'Save Details'}
               </button>
             </div>
           </form>
@@ -152,8 +166,9 @@ export function FeProfile() {
               </div>
             </div>
             <div className="mt-5 flex justify-end">
-              <button type="submit" className="erp-btn-navy">
-                Update Password
+              <button type="submit" disabled={savingPwd} className="erp-btn-navy">
+                {savingPwd && <Loader2 className="h-4 w-4 animate-spin" />}
+                {savingPwd ? 'Updating...' : 'Update Password'}
               </button>
             </div>
           </form>
