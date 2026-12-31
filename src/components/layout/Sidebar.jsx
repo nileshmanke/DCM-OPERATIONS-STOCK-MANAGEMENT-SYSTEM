@@ -87,35 +87,35 @@ export function Sidebar({ mobileOpen, onCloseMobile }) {
     <>
       {mobileOpen && (
         <div
-          className="fixed inset-0 z-40 bg-navy-950/60 backdrop-blur-[1px] lg:hidden no-print"
+          className="fixed inset-0 z-40 bg-slate-900/25 backdrop-blur-md lg:hidden no-print"
           onClick={onCloseMobile}
         />
       )}
       <aside
-        className={`fixed inset-y-0 left-0 z-50 flex w-[260px] flex-col bg-navy-900 text-slate-200 transition-transform duration-200 lg:static lg:translate-x-0 no-print ${
-          mobileOpen ? 'translate-x-0' : '-translate-x-full'
+        className={`glass-sidebar fixed inset-y-3 left-3 z-50 flex w-[258px] flex-col rounded-[28px] text-slate-800 transition-transform duration-300 ease-out lg:static lg:my-3 lg:ml-3 lg:translate-x-0 no-print ${
+          mobileOpen ? 'translate-x-0' : '-translate-x-[112%]'
         }`}
       >
         {/* Brand */}
-        <div className="flex h-16 items-center justify-between border-b border-white/10 px-5">
+        <div className="flex h-[70px] items-center justify-between border-b border-white/60 px-5">
           <div className="flex items-center gap-3">
-            <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br from-emerald-400 to-emerald-600 text-sm font-extrabold text-white shadow-lg shadow-emerald-950/50">
+            <div className="flex h-10 w-10 items-center justify-center rounded-[14px] bg-gradient-to-br from-emerald-400 via-emerald-500 to-teal-600 text-sm font-extrabold text-white shadow-[0_8px_18px_-4px_rgba(16,185,129,0.55),inset_0_1px_0_rgba(255,255,255,0.5)]">
               S4S
             </div>
             <div className="leading-tight">
-              <p className="text-sm font-bold tracking-tight text-white">DCM Ops ERP</p>
-              <p className="text-[11px] font-medium text-emerald-400/90">
-                {isAdmin ? 'Admin Control Center' : 'Field Executive Portal'}
+              <p className="text-[14px] font-bold tracking-tight text-slate-900">DCM Ops</p>
+              <p className="text-[11px] font-semibold text-emerald-700/90">
+                {isAdmin ? 'Admin Control' : 'Field Executive'}
               </p>
             </div>
           </div>
           <button
             type="button"
             onClick={onCloseMobile}
-            className="rounded-lg p-1 text-slate-400 hover:bg-white/10 hover:text-white lg:hidden"
+            className="rounded-full bg-white/50 p-1.5 text-slate-500 transition-colors hover:bg-white/90 hover:text-slate-900 lg:hidden"
             aria-label="Close sidebar"
           >
-            <X className="h-5 w-5" />
+            <X className="h-4 w-4" />
           </button>
         </div>
 
@@ -123,24 +123,24 @@ export function Sidebar({ mobileOpen, onCloseMobile }) {
         <nav className="flex-1 overflow-y-auto px-3 py-4 scrollbar-thin">
           {groups.map((grp) => (
             <div key={grp.group} className="mb-5">
-              <p className="mb-2 px-3 text-[10px] font-bold uppercase tracking-widest text-slate-400/80">
+              <p className="mb-2 px-3 text-[10px] font-bold uppercase tracking-widest text-slate-500/80">
                 {grp.group}
               </p>
-              <div className="space-y-0.5">
+              <div className="space-y-1">
                 {grp.items.map(({ to, label, icon: Icon }) => (
                   <NavLink
                     key={to}
                     to={to}
                     onClick={onCloseMobile}
                     className={({ isActive }) =>
-                      `group flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition-all ${
+                      `group flex items-center gap-3 rounded-2xl px-3 py-2.5 text-[13px] font-semibold transition-all duration-200 ${
                         isActive
-                          ? 'bg-emerald-600 text-white shadow-sm shadow-emerald-950/40'
-                          : 'text-slate-300 hover:bg-white/[0.07] hover:text-white'
+                          ? 'bg-gradient-to-b from-emerald-400 to-emerald-600 text-white shadow-[0_8px_20px_-6px_rgba(5,150,105,0.52),inset_0_1px_0_rgba(255,255,255,0.45)]'
+                          : 'text-slate-700 hover:bg-white/65 hover:text-slate-950 hover:shadow-[inset_0_1px_0_rgba(255,255,255,0.9)]'
                       }`
                     }
                   >
-                    <Icon className="h-[18px] w-[18px] shrink-0 opacity-90" />
+                    <Icon className="h-[17px] w-[17px] shrink-0" />
                     <span className="truncate">{label}</span>
                   </NavLink>
                 ))}
@@ -150,16 +150,16 @@ export function Sidebar({ mobileOpen, onCloseMobile }) {
         </nav>
 
         {/* User footer + Logout */}
-        <div className="border-t border-white/10 p-3">
-          <div className="mb-2 flex items-center gap-3 rounded-xl bg-white/[0.05] px-3 py-2.5">
-            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-emerald-500/20 text-xs font-bold text-emerald-300 ring-1 ring-emerald-400/30">
+        <div className="border-t border-white/60 p-3">
+          <div className="mb-2 flex items-center gap-3 rounded-2xl border border-white/80 bg-white/55 px-3 py-2.5 shadow-[inset_0_1px_0_rgba(255,255,255,0.95)] backdrop-blur-md">
+            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-slate-800 to-slate-950 text-xs font-bold text-white shadow-sm ring-2 ring-white/80">
               {getInitials(currentUser?.fullName || currentUser?.username)}
             </div>
             <div className="min-w-0 flex-1">
-              <p className="truncate text-xs font-semibold text-white">
+              <p className="truncate text-xs font-bold text-slate-900">
                 {currentUser?.fullName || currentUser?.username}
               </p>
-              <p className="truncate text-[11px] text-slate-400">
+              <p className="truncate text-[11px] font-medium text-slate-500">
                 @{currentUser?.username} · {isAdmin ? 'Admin' : 'FE'}
               </p>
             </div>
@@ -167,9 +167,9 @@ export function Sidebar({ mobileOpen, onCloseMobile }) {
           <button
             type="button"
             onClick={handleLogout}
-            className="flex w-full items-center justify-center gap-2 rounded-xl border border-white/10 px-3 py-2 text-xs font-semibold text-slate-300 transition-colors hover:border-rose-500/40 hover:bg-rose-500/15 hover:text-rose-200"
+            className="flex w-full items-center justify-center gap-2 rounded-full border border-white/80 bg-white/50 px-3 py-2 text-xs font-semibold text-slate-700 transition-all hover:border-rose-200 hover:bg-rose-500/15 hover:text-rose-700 active:scale-[0.97]"
           >
-            <LogOut className="h-4 w-4" />
+            <LogOut className="h-3.5 w-3.5" />
             Logout
           </button>
         </div>

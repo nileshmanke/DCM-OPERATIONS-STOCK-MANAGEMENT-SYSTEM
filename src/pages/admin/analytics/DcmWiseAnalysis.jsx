@@ -146,7 +146,7 @@ export function DcmWiseAnalysis() {
 
       {/* DCM Profile Banner */}
       {dcm && (
-        <div className="erp-card flex flex-col gap-4 bg-gradient-to-r from-navy-900 to-navy-800 p-5 text-white lg:flex-row lg:items-center lg:justify-between">
+        <div className="glass-hero-dark flex flex-col gap-4 rounded-[26px] p-5 text-white lg:flex-row lg:items-center lg:justify-between">
           <div>
             <div className="flex items-center gap-2">
               <span className="rounded bg-emerald-500/20 px-2 py-0.5 font-mono text-xs font-bold text-emerald-300">

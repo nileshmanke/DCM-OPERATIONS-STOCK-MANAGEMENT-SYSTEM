@@ -25,9 +25,9 @@ import { FeSubmissions } from './pages/fe/FeSubmissions';
 
 function DatabaseSetupScreen({ dbStatus, onRetry }) {
   return (
-    <div className="flex min-h-screen items-center justify-center bg-[#f4f6f9] p-6">
-      <div className="w-full max-w-xl rounded-3xl border border-slate-200 bg-white p-8 shadow-elevated">
-        <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-amber-100 text-amber-700">
+    <div className="flex min-h-screen items-center justify-center p-6">
+      <div className="glass-modal w-full max-w-xl rounded-[32px] p-8">
+        <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-gradient-to-br from-amber-400 to-orange-500 text-white shadow-[0_8px_20px_-6px_rgba(245,158,11,0.55),inset_0_1px_0_rgba(255,255,255,0.5)]">
           <Database className="h-6 w-6" />
         </div>
         <h1 className="mt-4 text-xl font-bold text-slate-900">
@@ -98,9 +98,11 @@ export default function App() {
 
   if (authLoading) {
     return (
-      <div className="flex min-h-screen flex-col items-center justify-center bg-[#f4f6f9] text-slate-600">
-        <div className="h-9 w-9 animate-spin rounded-full border-4 border-emerald-200 border-t-emerald-600" />
-        <p className="mt-3 text-sm font-medium">Connecting to MongoDB Atlas...</p>
+      <div className="flex min-h-screen flex-col items-center justify-center text-slate-700">
+        <div className="erp-card flex flex-col items-center px-10 py-8">
+          <div className="h-9 w-9 animate-spin rounded-full border-4 border-emerald-500/25 border-t-emerald-500" />
+          <p className="mt-3 text-sm font-semibold">Connecting to MongoDB Atlas...</p>
+        </div>
       </div>
     );
   }

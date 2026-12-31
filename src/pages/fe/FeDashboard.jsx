@@ -238,7 +238,7 @@ export function FeDashboard() {
       {/* Recent Activity Trend Chart */}
       <ChartCard
         title="Recent 10 Active Days — RM Inward, Processing & Wastage"
-        subtitle="Dynamically aggregated from your recorded entries in Local Storage"
+        subtitle="Dynamically aggregated from your recorded entries in MongoDB Atlas"
         hasData={recentSeries.length > 0}
         emptyText="Submit daily entries to visualize your operational trends."
       >

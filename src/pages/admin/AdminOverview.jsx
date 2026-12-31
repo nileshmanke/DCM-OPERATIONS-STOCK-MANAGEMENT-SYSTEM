@@ -258,7 +258,7 @@ export function AdminOverview() {
         </div>
         <div className="overflow-x-auto">
           <table className="w-full min-w-[700px] border-collapse text-left text-sm">
-            <thead className="bg-slate-50 text-[11px] font-semibold uppercase tracking-wider text-slate-500">
+            <thead className="glass-table-head text-[11px] font-bold uppercase tracking-wider text-slate-600">
               <tr>
                 <th className="border-b border-slate-200/80 px-5 py-3">FE Name</th>
                 <th className="border-b border-slate-200/80 px-4 py-3 text-right">Assigned DCMs</th>
@@ -269,7 +269,7 @@ export function AdminOverview() {
                 <th className="border-b border-slate-200/80 px-5 py-3">Submission Status</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-100 bg-white">
+            <tbody className="divide-y divide-slate-900/[0.06] bg-white/25">
               {feMonitoring.map((fe) => (
                 <tr
                   key={fe.feId}

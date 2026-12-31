@@ -576,6 +576,15 @@ export function FeDailyEntry() {
         }
         actions={
           <>
+            <button
+              type="button"
+              onClick={() => setAddDcmOpen(true)}
+              className="erp-btn-secondary text-xs"
+              title="Add a new DCM centre assigned to your account"
+            >
+              <Plus className="h-4 w-4 text-emerald-600" />
+              Add DCM
+            </button>
             {isLocked ? (
               <>
                 <button type="button" onClick={() => setViewLockedOpen(true)} className="erp-btn-secondary">
@@ -588,15 +597,6 @@ export function FeDailyEntry() {
               </>
             ) : (
               <>
-                <button
-                  type="button"
-                  onClick={() => setAddDcmOpen(true)}
-                  className="erp-btn-secondary text-xs"
-                  title="Add a new DCM centre assigned to your account"
-                >
-                  <Plus className="h-4 w-4 text-emerald-600" />
-                  Add DCM
-                </button>
                 <button
                   type="button"
                   onClick={handleManualSaveDraft}
@@ -741,7 +741,7 @@ export function FeDailyEntry() {
       )}
 
       {/* Formula & Separation Reminder */}
-      <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-blue-100 bg-blue-50/60 px-4 py-2.5 text-xs text-blue-900 no-print">
+      <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-sky-300/50 bg-sky-400/10 px-4 py-2.5 text-xs text-sky-950 backdrop-blur-md shadow-[inset_0_1px_0_rgba(255,255,255,0.65)] no-print">
         <span className="flex items-center gap-2">
           <Info className="h-4 w-4 shrink-0 text-blue-600" />
           <strong>Stock Formula:</strong> Closing = (Opening + Inward) − (Processing + Wastage) · Opening auto-carries from previous valid closing stock · SFG Dispatch is strictly independent of RM stock.
@@ -750,7 +750,7 @@ export function FeDailyEntry() {
 
       {/* Day-Wise Bulk Prepare Bar (for quickly entering all 100 DCMs) */}
       {!isLocked && (
-        <div className="erp-card flex flex-col gap-3 border-emerald-200/70 bg-emerald-50/40 p-3.5 lg:flex-row lg:items-center lg:justify-between no-print">
+        <div className="erp-card flex flex-col gap-3 border-emerald-300/50 bg-gradient-to-r from-emerald-300/20 via-white/55 to-violet-300/15 p-3.5 lg:flex-row lg:items-center lg:justify-between no-print">
           <div className="text-xs text-slate-700">
             <p className="font-bold text-slate-900">
               Bulk Day-Wise Entry Helper ({visibleDcms.length < assignedDcms.length ? `${visibleDcms.length} filtered DCMs` : `All ${assignedDcms.length} DCMs`})
@@ -845,7 +845,7 @@ export function FeDailyEntry() {
       <div className="hidden md:block erp-card overflow-hidden">
         <div className="overflow-x-auto scrollbar-thin">
           <table className="w-full min-w-[880px] border-collapse text-left text-xs">
-            <thead className="bg-navy-900 text-[10px] font-semibold uppercase tracking-wider text-slate-200">
+            <thead className="glass-hero-dark text-[10px] font-bold uppercase tracking-wider text-slate-100">
               <tr>
                 <th className="px-3 py-3 w-[23%]">DCM Name</th>
                 <th className="px-1.5 py-3 w-[8%]">Type</th>
@@ -858,7 +858,7 @@ export function FeDailyEntry() {
                 <th className="px-2.5 py-3 text-right w-[10%]">Actions</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-200/80 bg-white">
+            <tbody className="divide-y divide-slate-900/[0.06] bg-white/35">
               {visibleDcms.length === 0 ? (
                 <tr>
                   <td colSpan={9}>
@@ -909,14 +909,14 @@ export function FeDailyEntry() {
                               <button
                                 type="button"
                                 onClick={() => addRowForDcm(dcm.id, 'RM')}
-                                className="rounded-lg bg-emerald-50 px-2 py-1 text-[11px] font-bold text-emerald-700 ring-1 ring-emerald-200 hover:bg-emerald-100"
+                                className="whitespace-nowrap rounded-full bg-emerald-500/15 px-2.5 py-1 text-[11px] font-bold text-emerald-800 ring-1 ring-emerald-400/40 backdrop-blur-sm hover:bg-emerald-500/25"
                               >
                                 + RM
                               </button>
                               <button
                                 type="button"
                                 onClick={() => addRowForDcm(dcm.id, 'SFG')}
-                                className="rounded-lg bg-violet-50 px-2 py-1 text-[11px] font-bold text-violet-700 ring-1 ring-violet-200 hover:bg-violet-100"
+                                className="whitespace-nowrap rounded-full bg-violet-500/15 px-2.5 py-1 text-[11px] font-bold text-violet-800 ring-1 ring-violet-400/40 backdrop-blur-sm hover:bg-violet-500/25"
                               >
                                 + SFG
                               </button>
@@ -1165,7 +1165,7 @@ export function FeDailyEntry() {
               )}
             </tbody>
             {/* Separated Daily Totals Footer */}
-            <tfoot className="border-t-2 border-slate-300 bg-slate-100 text-xs font-bold text-slate-900">
+            <tfoot className="border-t border-white/80 bg-white/55 text-xs font-bold text-slate-900 backdrop-blur-md">
               <tr>
                 <td colSpan={3} className="px-3.5 py-2.5">
                   Daily RM Totals ({dailyTotals.rmCount} RM row{dailyTotals.rmCount === 1 ? '' : 's'})

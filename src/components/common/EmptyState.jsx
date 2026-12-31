@@ -14,7 +14,7 @@ export function EmptyState({
         compact ? 'py-8 px-4' : 'py-14 px-6'
       }`}
     >
-      <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-slate-100 text-slate-400">
+      <div className="glass-pill flex h-12 w-12 items-center justify-center rounded-2xl text-slate-500">
         <Icon className="h-6 w-6" />
       </div>
       <h4 className="mt-3 text-sm font-bold text-slate-800">{title}</h4>

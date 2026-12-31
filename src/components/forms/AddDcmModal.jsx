@@ -1,7 +1,9 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Building2 } from 'lucide-react';
 import { Modal } from '../common/Modal';
 import { validateDcmForm } from '../../utils/validators';
+
+const EMPTY_LIST = [];
 
 export function AddDcmModal({
   open,
@@ -10,12 +12,15 @@ export function AddDcmModal({
   editing = null,
   isAdmin = false,
   currentFe = null,
-  dcms = [],
-  fcs = [],
-  fes = [],
-  rmCommodities = [],
+  dcms = EMPTY_LIST,
+  fcs = EMPTY_LIST,
+  fes = EMPTY_LIST,
+  rmCommodities = EMPTY_LIST,
 }) {
-  const activeRm = rmCommodities.filter((c) => c.status === 'Active');
+  const activeRm = useMemo(
+    () => rmCommodities.filter((c) => c.status === 'Active'),
+    [rmCommodities]
+  );
   const defaultRmId = activeRm[0]?.id || 'RM001';
 
   const [form, setForm] = useState({
@@ -32,8 +37,17 @@ export function AddDcmModal({
   const [errors, setErrors] = useState({});
   const [saving, setSaving] = useState(false);
 
+  // Only initialize form once per modal open / target DCM ID change (avoids resetting on re-renders)
+  const initKeyRef = useRef('');
   useEffect(() => {
-    if (!open) return;
+    if (!open) {
+      initKeyRef.current = '';
+      return;
+    }
+    const key = `${editing?.id || 'NEW'}|${isAdmin ? 'A' : currentFe?.id || 'F'}`;
+    if (initKeyRef.current === key) return;
+    initKeyRef.current = key;
+
     if (editing) {
       setForm({
         name: editing.name || '',

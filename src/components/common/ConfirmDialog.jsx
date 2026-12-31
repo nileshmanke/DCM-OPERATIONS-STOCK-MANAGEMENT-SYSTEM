@@ -36,10 +36,10 @@ export function ConfirmDialog({
 
   const iconCfg =
     variant === 'danger'
-      ? { bg: 'bg-rose-100 text-rose-600', Icon: AlertTriangle, btn: 'erp-btn-danger' }
+      ? { bg: 'bg-rose-500/15 text-rose-600 border border-rose-300/40', Icon: AlertTriangle, btn: 'erp-btn-danger' }
       : variant === 'warning'
-        ? { bg: 'bg-amber-100 text-amber-700', Icon: LockOpen, btn: 'inline-flex items-center justify-center gap-2 rounded-xl bg-amber-600 px-4 py-2 text-sm font-semibold text-white shadow-sm hover:bg-amber-700 transition-all' }
-        : { bg: 'bg-emerald-100 text-emerald-700', Icon: CheckCircle2, btn: 'erp-btn-primary' };
+        ? { bg: 'bg-amber-500/15 text-amber-700 border border-amber-300/40', Icon: LockOpen, btn: 'inline-flex items-center justify-center gap-2 rounded-full bg-gradient-to-b from-amber-400 to-amber-600 px-4 py-2 text-sm font-semibold text-white shadow-[0_8px_20px_-6px_rgba(217,119,6,0.5),inset_0_1px_0_rgba(255,255,255,0.4)] hover:brightness-105 transition-all active:scale-[0.96]' }
+        : { bg: 'bg-emerald-500/15 text-emerald-700 border border-emerald-300/40', Icon: CheckCircle2, btn: 'erp-btn-primary' };
 
   const Icon = iconCfg.Icon;
 

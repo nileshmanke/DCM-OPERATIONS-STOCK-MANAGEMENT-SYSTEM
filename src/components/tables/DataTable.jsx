@@ -94,7 +94,7 @@ export function DataTable({
   return (
     <div className="erp-card overflow-hidden">
       {(searchable || toolbarLeft || toolbarRight) && (
-        <div className="flex flex-col gap-3 border-b border-slate-100 px-4 py-3.5 sm:flex-row sm:items-center sm:justify-between no-print">
+        <div className="flex flex-col gap-3 border-b border-slate-900/[0.06] bg-white/30 px-4 py-3.5 backdrop-blur-md sm:flex-row sm:items-center sm:justify-between no-print">
           <div className="flex flex-1 flex-wrap items-center gap-2.5">
             {searchable && (
               <div className="relative w-full max-w-xs">
@@ -122,7 +122,7 @@ export function DataTable({
       <div className="overflow-x-auto scrollbar-thin">
         <table className="w-full min-w-[640px] border-collapse text-left text-sm">
           <thead
-            className={`bg-slate-50/90 text-[11px] font-semibold uppercase tracking-wider text-slate-500 ${
+            className={`glass-table-head text-[11px] font-bold uppercase tracking-wider text-slate-600 ${
               stickyHeader ? 'sticky top-0 z-10' : ''
             }`}
           >
@@ -133,7 +133,7 @@ export function DataTable({
                 return (
                   <th
                     key={col.key}
-                    className={`border-b border-slate-200/80 px-4 py-3 ${
+                    className={`border-b border-slate-900/[0.08] px-4 py-3 ${
                       col.align === 'right'
                         ? 'text-right'
                         : col.align === 'center'
@@ -168,7 +168,7 @@ export function DataTable({
               })}
             </tr>
           </thead>
-          <tbody className="divide-y divide-slate-100 bg-white">
+          <tbody className="divide-y divide-slate-900/[0.06] bg-transparent">
             {paged.length === 0 ? (
               <tr>
                 <td colSpan={columns.length}>
@@ -184,7 +184,7 @@ export function DataTable({
                 <tr
                   key={row.id || row.key || `${safePage}-${idx}`}
                   onClick={onRowClick ? () => onRowClick(row) : undefined}
-                  className={`transition-colors hover:bg-slate-50/80 ${
+                  className={`transition-colors duration-150 hover:bg-white/55 ${
                     onRowClick ? 'cursor-pointer' : ''
                   } ${rowClassName ? rowClassName(row) : ''}`}
                 >
@@ -219,14 +219,14 @@ export function DataTable({
       </div>
 
       {sorted.length > 0 && (
-        <div className="flex flex-col gap-2.5 border-t border-slate-100 bg-slate-50/50 px-4 py-3 text-xs text-slate-500 sm:flex-row sm:items-center sm:justify-between no-print">
+        <div className="flex flex-col gap-2.5 border-t border-slate-900/[0.06] bg-white/30 px-4 py-3 text-xs text-slate-600 backdrop-blur-md sm:flex-row sm:items-center sm:justify-between no-print">
           <div className="flex items-center gap-3">
             <span>
-              Showing <strong className="text-slate-700">{startIdx + 1}</strong>–
-              <strong className="text-slate-700">
+              Showing <strong className="text-slate-900">{startIdx + 1}</strong>–
+              <strong className="text-slate-900">
                 {Math.min(startIdx + pageSize, sorted.length)}
               </strong>{' '}
-              of <strong className="text-slate-700">{sorted.length}</strong> records
+              of <strong className="text-slate-900">{sorted.length}</strong> records
             </span>
             <select
               value={pageSize}
@@ -234,7 +234,7 @@ export function DataTable({
                 setPageSize(Number(e.target.value));
                 setPage(1);
               }}
-              className="rounded-lg border border-slate-200 bg-white px-2 py-1 text-xs font-medium text-slate-700 focus:border-emerald-500 focus:outline-none"
+              className="glass-pill rounded-full px-2.5 py-1 text-xs font-semibold text-slate-700 focus:border-emerald-500 focus:outline-none"
             >
               {pageSizeOptions.map((n) => (
                 <option key={n} value={n}>
@@ -248,19 +248,19 @@ export function DataTable({
               type="button"
               onClick={() => setPage((p) => Math.max(1, p - 1))}
               disabled={safePage <= 1}
-              className="inline-flex h-8 items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 font-medium text-slate-700 transition-colors hover:bg-slate-50 disabled:opacity-40"
+              className="glass-pill inline-flex h-8 items-center gap-1 rounded-full px-3 font-semibold text-slate-700 transition-all hover:bg-white/85 disabled:opacity-40"
             >
               <ChevronLeft className="h-3.5 w-3.5" />
               Prev
             </button>
-            <span className="px-2 font-medium text-slate-700 tabular-nums">
+            <span className="px-2 font-bold text-slate-800 tabular-nums">
               {safePage} / {totalPages}
             </span>
             <button
               type="button"
               onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
               disabled={safePage >= totalPages}
-              className="inline-flex h-8 items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 font-medium text-slate-700 transition-colors hover:bg-slate-50 disabled:opacity-40"
+              className="glass-pill inline-flex h-8 items-center gap-1 rounded-full px-3 font-semibold text-slate-700 transition-all hover:bg-white/85 disabled:opacity-40"
             >
               Next
               <ChevronRight className="h-3.5 w-3.5" />

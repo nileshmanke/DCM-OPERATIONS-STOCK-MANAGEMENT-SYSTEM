@@ -67,106 +67,110 @@ export function LoginPage() {
   };
 
   return (
-    <div className="flex min-h-screen flex-col bg-[#f4f6f9] lg:flex-row">
-      {/* Left Enterprise Hero Panel */}
-      <div className="relative flex flex-col justify-between overflow-hidden bg-gradient-to-br from-navy-950 via-navy-900 to-navy-800 px-8 py-10 text-white lg:w-[50%] lg:px-14 lg:py-12">
-        <div
-          className="pointer-events-none absolute inset-0 opacity-[0.07]"
-          style={{
-            backgroundImage:
-              'radial-gradient(circle at 1px 1px, #ffffff 1px, transparent 0)',
-            backgroundSize: '28px 28px',
-          }}
-        />
-        <div className="pointer-events-none absolute -right-24 -top-24 h-80 w-80 rounded-full bg-emerald-500/20 blur-3xl" />
-        <div className="pointer-events-none absolute -bottom-32 -left-16 h-80 w-80 rounded-full bg-blue-500/15 blur-3xl" />
-
-        <div className="relative z-10 flex items-center gap-3">
-          <div className="flex h-11 w-11 items-center justify-center rounded-2xl bg-gradient-to-br from-emerald-400 to-emerald-600 text-base font-extrabold text-white shadow-lg shadow-emerald-950/60">
-            S4S
-          </div>
-          <div>
-            <p className="text-base font-bold tracking-tight">DCM Operations &amp; Stock ERP</p>
-            <p className="text-xs text-emerald-300/90">Collection Centre Inventory &amp; Dispatch System</p>
-          </div>
-        </div>
-
-        <div className="relative z-10 my-10 max-w-lg lg:my-0">
-          <div className="mb-4 inline-flex items-center gap-2 rounded-full border border-emerald-400/30 bg-emerald-500/10 px-3 py-1 text-xs font-semibold text-emerald-300">
-            <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" />
-            MongoDB Atlas Cloud Sync · Vercel Serverless API
-          </div>
-          <h1 className="text-3xl font-extrabold leading-tight tracking-tight sm:text-4xl">
-            Streamline daily raw material, processing &amp; SFG dispatch operations.
-          </h1>
-          <p className="mt-4 text-sm leading-relaxed text-slate-300">
-            Built for decentralized collection centres with automated next-day opening stock
-            carry-forward, strictly isolated RM &amp; SFG ledgers, irreversible submission
-            locking, and executive analytics.
-          </p>
-
-          <div className="mt-8 grid gap-3.5 sm:grid-cols-2">
-            {[
-              {
-                icon: Building2,
-                title: `${dcms.length} Unique Dummy DCMs`,
-                desc: dateBounds.minDate
-                  ? `${dateBounds.dates.length} day(s) of entries recorded`
-                  : 'Fresh clean slate ready for day-wise entry',
-              },
-              {
-                icon: Lock,
-                title: 'Locked Daily Reports',
-                desc: 'FE reports lock on submit; Admin unlocks with audit reason',
-              },
-              {
-                icon: TrendingUp,
-                title: 'Dynamic Stock Ledger',
-                desc: 'Auto carry-forward across DCM, RM & SFG commodities',
-              },
-              {
-                icon: ShieldCheck,
-                title: 'Role-Based Portals',
-                desc: 'Dedicated fast-entry FE desk & Admin BI command centre',
-              },
-            ].map(({ icon: Icon, title, desc }) => (
-              <div
-                key={title}
-                className="rounded-2xl border border-white/10 bg-white/[0.05] p-3.5 backdrop-blur-sm"
-              >
-                <Icon className="h-4 w-4 text-emerald-400" />
-                <p className="mt-2 text-xs font-bold text-white">{title}</p>
-                <p className="mt-0.5 text-[11px] leading-snug text-slate-300/90">{desc}</p>
-              </div>
-            ))}
-          </div>
-        </div>
-
-        <p className="relative z-10 text-[11px] text-slate-400">
-          Cloud-backed operations system powered by MongoDB Atlas &amp; HttpOnly JWT sessions. Demo credentials are not intended for production security.
-        </p>
+    <div className="relative flex min-h-screen flex-col items-center justify-center overflow-hidden p-4 sm:p-8">
+      {/* Vivid soft iPhone aurora wallpaper orbs behind glass panels */}
+      <div className="pointer-events-none fixed inset-0 -z-10 overflow-hidden">
+        <div className="absolute -left-24 -top-24 h-[460px] w-[460px] rounded-full bg-sky-400/40 blur-[110px]" />
+        <div className="absolute right-[-80px] top-[-60px] h-[440px] w-[440px] rounded-full bg-emerald-400/35 blur-[110px]" />
+        <div className="absolute bottom-[-120px] left-[25%] h-[500px] w-[500px] rounded-full bg-indigo-400/35 blur-[120px]" />
+        <div className="absolute bottom-[10%] right-[12%] h-[360px] w-[360px] rounded-full bg-fuchsia-300/30 blur-[100px]" />
       </div>
 
-      {/* Right Sign-In Panel */}
-      <div className="flex flex-1 items-center justify-center p-6 sm:p-10 lg:p-12">
-        <div className="w-full max-w-md">
-          <div className="rounded-3xl border border-slate-200/90 bg-white p-7 shadow-elevated sm:p-9">
+      <div className="grid w-full max-w-[1160px] grid-cols-1 gap-6 lg:grid-cols-12 lg:items-stretch">
+        {/* Left Translucent Obsidian-Glass Feature Card */}
+        <div className="glass-hero-dark relative flex flex-col justify-between overflow-hidden rounded-[34px] p-8 text-white sm:p-10 lg:col-span-6">
+          <div className="pointer-events-none absolute -right-24 -top-24 h-72 w-72 rounded-full bg-emerald-400/25 blur-3xl" />
+          <div className="pointer-events-none absolute -bottom-24 -left-16 h-72 w-72 rounded-full bg-sky-400/20 blur-3xl" />
+
+          <div className="relative z-10 flex items-center gap-3.5">
+            <div className="flex h-12 w-12 items-center justify-center rounded-[18px] bg-gradient-to-br from-emerald-300 via-emerald-500 to-teal-600 text-base font-extrabold text-white shadow-[0_10px_24px_-6px_rgba(16,185,129,0.6),inset_0_1px_0_rgba(255,255,255,0.6)]">
+              S4S
+            </div>
+            <div>
+              <p className="text-base font-bold tracking-tight">DCM Operations &amp; Stock</p>
+              <p className="text-xs font-medium text-emerald-200/90">
+                Collection Centre Inventory &amp; Dispatch
+              </p>
+            </div>
+          </div>
+
+          <div className="relative z-10 my-10">
+            <div className="mb-4 inline-flex items-center gap-2 rounded-full border border-white/20 bg-white/10 px-3.5 py-1.5 text-xs font-semibold text-emerald-200 backdrop-blur-md">
+              <span className="h-2 w-2 rounded-full bg-emerald-400 shadow-[0_0_8px_rgba(52,211,153,0.9)]" />
+              MongoDB Atlas Cloud Sync · Vercel Serverless API
+            </div>
+            <h1 className="text-3xl font-bold leading-[1.15] tracking-tight sm:text-4xl">
+              Streamline daily raw material, processing &amp; SFG dispatch.
+            </h1>
+            <p className="mt-4 text-sm leading-relaxed text-slate-200/85">
+              Built for decentralized collection centres with automated next-day opening stock
+              carry-forward, strictly isolated RM &amp; SFG ledgers, irreversible submission
+              locking, and executive analytics.
+            </p>
+
+            <div className="mt-8 grid gap-3 sm:grid-cols-2">
+              {[
+                {
+                  icon: Building2,
+                  title: dcms.length > 0 ? `${dcms.length} Active DCMs` : 'Multi-Centre DCM Network',
+                  desc: dateBounds.minDate
+                    ? `${dateBounds.dates.length} day(s) of entries recorded`
+                    : 'Cloud-synced centres ready for day-wise entry',
+                },
+                {
+                  icon: Lock,
+                  title: 'Locked Daily Reports',
+                  desc: 'FE reports lock on submit; Admin unlocks with audit reason',
+                },
+                {
+                  icon: TrendingUp,
+                  title: 'Dynamic Stock Ledger',
+                  desc: 'Auto carry-forward across DCM, RM & SFG commodities',
+                },
+                {
+                  icon: ShieldCheck,
+                  title: 'Role-Based Portals',
+                  desc: 'Dedicated fast-entry FE desk & Admin BI command centre',
+                },
+              ].map(({ icon: Icon, title, desc }) => (
+                <div
+                  key={title}
+                  className="rounded-2xl border border-white/15 bg-white/[0.08] p-3.5 backdrop-blur-md transition-colors hover:bg-white/[0.12]"
+                >
+                  <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-emerald-400/20 text-emerald-300 ring-1 ring-white/15">
+                    <Icon className="h-4 w-4" />
+                  </div>
+                  <p className="mt-2.5 text-xs font-bold text-white">{title}</p>
+                  <p className="mt-0.5 text-[11px] leading-snug text-slate-200/80">{desc}</p>
+                </div>
+              ))}
+            </div>
+          </div>
+
+          <p className="relative z-10 text-[11px] text-slate-300/75">
+            Cloud-backed operations system powered by MongoDB Atlas &amp; HttpOnly JWT sessions. Demo credentials are not intended for production security.
+          </p>
+        </div>
+
+        {/* Right Frosted Pearl-Glass Sign-In Card */}
+        <div className="flex items-center justify-center lg:col-span-6">
+          <div className="glass-modal w-full max-w-[460px] rounded-[34px] p-7 sm:p-10">
             <div className="mb-6">
-              <h2 className="text-xl font-bold tracking-tight text-slate-900">Sign in to your portal</h2>
-              <p className="mt-1 text-xs text-slate-500">
-                Select your role below and enter your credentials to continue.
+              <h2 className="text-2xl font-bold tracking-tight text-slate-900">Sign in</h2>
+              <p className="mt-1 text-xs font-medium text-slate-500">
+                Choose your role and enter your credentials to continue.
               </p>
             </div>
 
-            {/* Dual Role Switcher */}
-            <div className="mb-6 grid grid-cols-2 gap-1.5 rounded-2xl bg-slate-100 p-1.5">
+            {/* iOS Segmented Control Role Switcher */}
+            <div className="mb-6 grid grid-cols-2 gap-1 rounded-full border border-white/80 bg-slate-900/[0.06] p-1 backdrop-blur-md">
               <button
                 type="button"
                 onClick={() => handleTabSwitch('fe')}
-                className={`flex items-center justify-center gap-2 rounded-xl py-2.5 text-xs font-bold transition-all ${
+                className={`flex items-center justify-center gap-2 rounded-full py-2.5 text-xs font-bold transition-all duration-200 ${
                   roleTab === 'fe'
-                    ? 'bg-white text-emerald-700 shadow-sm ring-1 ring-slate-200/80'
-                    : 'text-slate-500 hover:text-slate-800'
+                    ? 'bg-white text-emerald-700 shadow-[0_4px_12px_-2px_rgba(15,23,42,0.12),inset_0_1px_0_rgba(255,255,255,1)]'
+                    : 'text-slate-600 hover:text-slate-900'
                 }`}
               >
                 <UserCheck className="h-4 w-4" />
@@ -175,10 +179,10 @@ export function LoginPage() {
               <button
                 type="button"
                 onClick={() => handleTabSwitch('admin')}
-                className={`flex items-center justify-center gap-2 rounded-xl py-2.5 text-xs font-bold transition-all ${
+                className={`flex items-center justify-center gap-2 rounded-full py-2.5 text-xs font-bold transition-all duration-200 ${
                   roleTab === 'admin'
-                    ? 'bg-navy-900 text-white shadow-sm'
-                    : 'text-slate-500 hover:text-slate-800'
+                    ? 'bg-gradient-to-b from-slate-800 to-slate-950 text-white shadow-[0_6px_16px_-4px_rgba(15,23,42,0.35)]'
+                    : 'text-slate-600 hover:text-slate-900'
                 }`}
               >
                 <ShieldCheck className="h-4 w-4" />
@@ -187,8 +191,8 @@ export function LoginPage() {
             </div>
 
             {error && (
-              <div className="mb-4 flex items-start gap-2.5 rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-xs font-medium text-rose-700">
-                <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
+              <div className="mb-4 flex items-start gap-2.5 rounded-2xl border border-rose-300/60 bg-rose-500/10 px-3.5 py-2.5 text-xs font-semibold text-rose-800 backdrop-blur-md">
+                <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-rose-600" />
                 <span>{error}</span>
               </div>
             )}
@@ -204,7 +208,7 @@ export function LoginPage() {
                   value={username}
                   onChange={(e) => setUsername(e.target.value)}
                   placeholder={roleTab === 'admin' ? 'e.g. admin' : 'e.g. fe1'}
-                  className="erp-input py-2.5"
+                  className="erp-input py-3"
                 />
               </div>
 
@@ -219,12 +223,12 @@ export function LoginPage() {
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
                     placeholder="Enter password"
-                    className="erp-input py-2.5 pr-10"
+                    className="erp-input py-3 pr-11"
                   />
                   <button
                     type="button"
                     onClick={() => setShowPwd((v) => !v)}
-                    className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700"
+                    className="absolute right-3.5 top-1/2 -translate-y-1/2 rounded-full p-1 text-slate-400 transition-colors hover:bg-white/60 hover:text-slate-700"
                     aria-label={showPwd ? 'Hide password' : 'Show password'}
                   >
                     {showPwd ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
@@ -235,10 +239,8 @@ export function LoginPage() {
               <button
                 type="submit"
                 disabled={submitting}
-                className={`mt-2 flex w-full items-center justify-center gap-2 rounded-xl py-2.5 text-sm font-bold text-white shadow-sm transition-all active:scale-[0.99] ${
-                  roleTab === 'admin'
-                    ? 'bg-navy-900 hover:bg-navy-800'
-                    : 'bg-emerald-600 hover:bg-emerald-700'
+                className={`mt-2 w-full py-3 ${
+                  roleTab === 'admin' ? 'erp-btn-navy' : 'erp-btn-primary'
                 }`}
               >
                 <span>
@@ -248,16 +250,16 @@ export function LoginPage() {
               </button>
             </form>
 
-            {/* Demo Quick-Fill Credentials */}
-            <div className="mt-6 rounded-2xl border border-slate-200/80 bg-slate-50/80 p-4">
-              <p className="mb-2.5 text-[11px] font-bold uppercase tracking-wider text-slate-500">
+            {/* Glass Demo Quick-Fill Credentials */}
+            <div className="mt-6 rounded-[22px] border border-white/80 bg-white/45 p-4 backdrop-blur-md">
+              <p className="mb-2.5 text-[10px] font-bold uppercase tracking-widest text-slate-500">
                 Demo Credentials (click to autofill)
               </p>
-              <div className="grid grid-cols-2 gap-2">
+              <div className="grid grid-cols-2 gap-2.5">
                 <button
                   type="button"
                   onClick={() => fillDemo('fe')}
-                  className="rounded-xl border border-emerald-200 bg-white px-3 py-2 text-left transition-all hover:border-emerald-400 hover:bg-emerald-50/60"
+                  className="rounded-2xl border border-emerald-300/60 bg-white/65 px-3 py-2.5 text-left transition-all hover:bg-emerald-50/80 active:scale-[0.97]"
                 >
                   <p className="text-[11px] font-bold text-emerald-700">FE Account</p>
                   <p className="mt-0.5 font-mono text-[11px] text-slate-600">fe1 / FE@123</p>
@@ -265,14 +267,14 @@ export function LoginPage() {
                 <button
                   type="button"
                   onClick={() => fillDemo('admin')}
-                  className="rounded-xl border border-slate-300 bg-white px-3 py-2 text-left transition-all hover:border-navy-700 hover:bg-slate-100"
+                  className="rounded-2xl border border-white/90 bg-white/65 px-3 py-2.5 text-left transition-all hover:bg-white/95 active:scale-[0.97]"
                 >
-                  <p className="text-[11px] font-bold text-navy-900">Admin Account</p>
+                  <p className="text-[11px] font-bold text-slate-900">Admin Account</p>
                   <p className="mt-0.5 font-mono text-[11px] text-slate-600">admin / Admin@123</p>
                 </button>
               </div>
-              <p className="mt-2 text-[10px] text-slate-400">
-                fe1 has all {dcms.length} fresh dummy DCMs assigned. Extra demo accounts: fe2, fe3 (password: FE@123)
+              <p className="mt-2.5 text-[10px] text-slate-500">
+                Additional demo FE accounts: fe2, fe3 (password: FE@123)
               </p>
             </div>
           </div>

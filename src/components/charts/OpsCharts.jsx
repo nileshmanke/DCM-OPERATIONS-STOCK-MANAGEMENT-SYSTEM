@@ -30,7 +30,7 @@ export const CHART_COLORS = {
 function CustomTooltip({ active, payload, label, unit = 'kg', isDateLabel = true }) {
   if (!active || !payload || !payload.length) return null;
   return (
-    <div className="rounded-xl border border-slate-200 bg-white/95 px-3.5 py-2.5 text-xs shadow-elevated backdrop-blur">
+    <div className="glass-modal rounded-2xl px-3.5 py-2.5 text-xs">
       <p className="mb-1.5 font-bold text-slate-900">
         {isDateLabel && /^\d{4}-\d{2}-\d{2}$/.test(label) ? formatDateShort(label) + ' (' + label + ')' : label}
       </p>

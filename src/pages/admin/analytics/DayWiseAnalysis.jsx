@@ -209,16 +209,16 @@ export function DayWiseAnalysis() {
               Inward, processing, wastage, closing stock &amp; SFG dispatch separated strictly by commodity category.
             </p>
           </div>
-          <div className="flex items-center gap-1.5 rounded-xl bg-slate-100 p-1">
+          <div className="flex items-center gap-1 rounded-full border border-white/80 bg-slate-900/[0.06] p-1 backdrop-blur-md">
             {['ALL', 'RM', 'SFG'].map((cat) => (
               <button
                 key={cat}
                 type="button"
                 onClick={() => setCommCategoryFilter(cat)}
-                className={`rounded-lg px-3 py-1.5 text-xs font-bold transition-all ${
+                className={`rounded-full px-3.5 py-1.5 text-xs font-bold transition-all ${
                   commCategoryFilter === cat
-                    ? 'bg-white text-navy-900 shadow-sm'
-                    : 'text-slate-500 hover:text-slate-800'
+                    ? 'bg-white text-slate-900 shadow-sm'
+                    : 'text-slate-600 hover:text-slate-900'
                 }`}
               >
                 {cat === 'ALL' ? 'All' : cat}
